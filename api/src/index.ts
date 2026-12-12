@@ -1,9 +1,20 @@
 import { buildAPP } from "./app.js";
 import { env } from "./config/env.js";
-import express from "express";
+import { connectDB } from "./config/database.js";
 
-const app = buildAPP();
+async function main() {
+  try {
+    await connectDB();
 
-app.listen(env.PORT, () => {
-  console.log(`Server running at http://localhost:${env.PORT}`);
-});
+    const app = buildAPP();
+
+    app.listen(env.PORT, () => {
+      console.log(`Server running at http://localhost:${env.PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  }
+}
+
+main();
