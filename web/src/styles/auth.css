@@ -1,0 +1,547 @@
+/* ---------- Page layout ---------- */
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  min-height: 100svh;
+}
+
+.brand-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  padding: 1.6rem var(--pad-x);
+}
+
+/* ---------- Left: brand panel ---------- */
+.brand-panel {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100svh;
+  padding: 6rem var(--pad-x) 0;
+}
+
+.brand-copy {
+  max-width: 48rem;
+  padding-bottom: 2.25rem;
+}
+
+.brand-copy .display {
+  margin: 1.1rem 0 1.4rem;
+}
+
+.brand-intro {
+  max-width: 31rem;
+  color: var(--c-paper-dim);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.6rem;
+  margin-top: 1.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.step-num {
+  font-family: var(--f-display);
+  font-size: 1.1rem;
+  font-style: italic;
+  color: var(--c-accent);
+}
+
+/* Scrolling strip along the bottom */
+.marquee {
+  margin: 0 calc(var(--pad-x) * -1);
+  padding: 0.95rem 0;
+  overflow: hidden;
+  border-top: 1px solid var(--c-line);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 32s linear infinite;
+}
+
+.marquee span {
+  padding-left: 1.4rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-paper-dim);
+}
+
+.marquee b {
+  margin-left: 1.4rem;
+  font-weight: 400;
+  color: var(--c-accent);
+}
+
+/* ---------- Right: the order ticket ---------- */
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem clamp(1rem, 4vw, 3.5rem);
+}
+
+.ticket {
+  position: relative;
+  width: min(100%, 440px);
+  padding: 1.4rem 2rem 2rem;
+  border: 1px solid var(--c-line);
+  border-radius: 26px;
+  background: rgba(30, 24, 19, 0.72);
+  box-shadow:
+    0 40px 80px -40px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: ticket-in 1s var(--ease-out) both;
+}
+
+.ticket-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.1rem;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-paper-faint);
+}
+
+/* Sign in / Create account switch with a sliding pill */
+.mode-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: rgba(245, 238, 226, 0.04);
+}
+
+.mode-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: var(--c-accent);
+  transition: transform 0.55s var(--ease-in-out);
+}
+
+.mode-switch.is-signup .mode-indicator {
+  transform: translateX(100%);
+}
+
+.mode-switch a {
+  position: relative;
+  padding: 0.6rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: var(--c-paper-dim);
+  transition: color 0.4s;
+}
+
+.mode-switch a:hover {
+  color: var(--c-paper);
+}
+
+.mode-switch a.active {
+  color: var(--c-accent-ink);
+}
+
+/* Dashed "tear here" line with two punched holes, like a kitchen docket */
+.ticket-tear {
+  position: relative;
+  margin: 1.5rem -2rem 1.6rem;
+  border-top: 1.5px dashed rgba(245, 238, 226, 0.16);
+}
+
+.ticket-tear::before,
+.ticket-tear::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background: var(--c-ink);
+}
+
+.ticket-tear::before {
+  left: -12px;
+}
+
+.ticket-tear::after {
+  right: -12px;
+}
+
+/* ---------- Form ---------- */
+.form-head {
+  margin-bottom: 1.5rem;
+}
+
+.form-head h1 {
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.form-head p {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+  color: var(--c-paper-dim);
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--c-paper-dim);
+}
+
+.field-control {
+  position: relative;
+}
+
+.field-input {
+  width: 100%;
+  height: 52px;
+  padding: 0 1rem;
+  border: 1px solid rgba(245, 238, 226, 0.14);
+  border-radius: var(--radius);
+  background: rgba(245, 238, 226, 0.04);
+  color: var(--c-paper);
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+.field-control:has(.field-toggle) .field-input {
+  padding-right: 3.2rem;
+}
+
+.field-input::placeholder {
+  color: rgba(245, 238, 226, 0.3);
+}
+
+.field-input:hover {
+  border-color: rgba(245, 238, 226, 0.26);
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--c-accent);
+  background: rgba(245, 238, 226, 0.06);
+  box-shadow: 0 0 0 4px rgba(244, 166, 58, 0.18);
+}
+
+.field-input:disabled {
+  opacity: 0.6;
+}
+
+.has-error .field-input {
+  border-color: var(--c-alert);
+}
+
+.has-error .field-input:focus {
+  box-shadow: 0 0 0 4px rgba(255, 114, 98, 0.18);
+}
+
+/* Stop Chrome painting autofilled inputs bright yellow/white */
+.field-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--c-paper);
+  caret-color: var(--c-paper);
+  box-shadow: 0 0 0 100px #251d16 inset;
+}
+
+.field-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-paper-dim);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.field-toggle:hover {
+  background: rgba(245, 238, 226, 0.06);
+  color: var(--c-paper);
+}
+
+.field-hint,
+.field-error {
+  margin-top: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.field-hint {
+  color: var(--c-paper-faint);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--c-alert);
+  animation: fade-up 0.35s var(--ease-out) both;
+}
+
+.field-error svg {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Password strength ---------- */
+.password-check {
+  margin: -0.3rem 0 1rem;
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.strength-bar {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(245, 238, 226, 0.1);
+}
+
+.strength-fill {
+  display: block;
+  width: calc(var(--score) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-alert);
+  transition: width 0.45s var(--ease-out), background-color 0.45s;
+}
+
+.strength-fill[data-score="3"],
+.strength-fill[data-score="4"] {
+  background: var(--c-accent);
+}
+
+.strength-fill[data-score="5"] {
+  background: var(--c-success);
+}
+
+.strength-label {
+  min-width: 7.5rem;
+  font-size: 0.72rem;
+  text-align: right;
+  color: var(--c-paper-dim);
+}
+
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem 0.28rem 0.32rem;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: var(--c-paper-dim);
+  transition: color 0.3s, border-color 0.3s;
+}
+
+.rule-dot {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(245, 238, 226, 0.25);
+  border-radius: 50%;
+  transition: background-color 0.3s, border-color 0.3s, transform 0.3s var(--ease-out);
+}
+
+.rule.is-met {
+  border-color: rgba(143, 209, 138, 0.4);
+  color: var(--c-paper);
+}
+
+.rule.is-met .rule-dot {
+  border-color: var(--c-success);
+  background: var(--c-success);
+  color: var(--c-ink);
+  transform: scale(1.08);
+}
+
+/* ---------- Alerts ---------- */
+.alert {
+  display: flex;
+  gap: 0.65rem;
+  margin-bottom: 1.1rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.alert-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.alert-error {
+  border: 1px solid rgba(255, 114, 98, 0.35);
+  background: rgba(255, 114, 98, 0.1);
+  color: #ffc7bf;
+  animation: shake 0.45s var(--ease-out);
+}
+
+.alert-success {
+  border: 1px solid rgba(143, 209, 138, 0.35);
+  background: rgba(143, 209, 138, 0.1);
+  color: #cdeec9;
+}
+
+/* ---------- Footer links ---------- */
+.form-switch {
+  margin-top: 1.4rem;
+  font-size: 0.88rem;
+  text-align: center;
+  color: var(--c-paper-dim);
+}
+
+.form-switch a {
+  font-weight: 600;
+  color: var(--c-accent);
+  text-underline-offset: 3px;
+}
+
+.security-note {
+  max-width: 440px;
+  margin-top: 1.1rem;
+  font-size: 0.72rem;
+  text-align: center;
+  color: var(--c-paper-faint);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes ticket-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotate(1.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* ---------- Short desktop screens (e.g. 1366x768 laptops) ---------- */
+/* Smaller headline and no step list, so the text stays clear of the 3D dishes */
+@media (min-width: 960px) and (max-height: 820px) {
+  .brand-copy .display {
+    font-size: clamp(2.4rem, 4.2vw, 4.2rem);
+  }
+
+  .steps {
+    display: none;
+  }
+}
+
+/* ---------- Tablet & phone ---------- */
+@media (max-width: 959px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+  }
+
+  /* The headline panel is hidden; the 3D dishes sit above the ticket instead */
+  .brand-panel {
+    display: none;
+  }
+
+  .auth-main {
+    justify-content: flex-start;
+    padding-top: max(30svh, 12rem);
+    padding-bottom: 2.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .ticket {
+    padding: 1.2rem 1.25rem 1.5rem;
+    border-radius: 22px;
+  }
+
+  .ticket-tear {
+    margin-inline: -1.25rem;
+  }
+
+  .form-head h1 {
+    font-size: 1.5rem;
+  }
+}
