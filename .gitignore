@@ -1,3 +1,31 @@
 api/node_modules/
 api/dist/
 api/.env
+
+# ---- Web (React + Vite frontend) ----
+web/node_modules/
+web/dist/
+web/build/
+web/coverage/
+web/.vite/
+web/.env
+web/.env.local
+web/.env.*.local
+
+# Logs
+web/logs/
+web/*.log
+web/npm-debug.log*
+web/yarn-debug.log*
+web/yarn-error.log*
+web/pnpm-debug.log*
+
+# Editor caches
+web/.vscode/
+web/.idea/
+web/*.swp
+web/.eslintcache
+
+# OS files
+.DS_Store
+Thumbs.db
