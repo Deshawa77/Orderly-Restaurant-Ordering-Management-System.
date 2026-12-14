@@ -1,12 +1,17 @@
-import express from "express";
+import express, { urlencoded } from "express";
 import type { Request, Response } from "express";
 import { error_handler } from "./middleware/errorHandler.js";
 import { auth } from "./modules/auth/auth.routes.js";
+import cookieParser from "cookie-parser";
+
+
 
 export function buildAPP() {
   const app = express();
 
   app.use(express.json());
+  app.use(cookieParser());
+  app.use(urlencoded);
 
   app.use("./api/auth", auth);
 

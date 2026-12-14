@@ -1,79 +1,118 @@
+
 import jwt from "jsonwebtoken";
-import type { JwtPayload } from "jsonwebtoken";
 import { AppError } from "../errors/AppError.js";
 import { BadRequestError } from "../errors/BadRequestError.js";
-import { auth } from "../modules/auth/auth.routes.js";
 import type { Request, Response, NextFunction } from "express";
-import { randomBytes } from "crypto";
 import { env } from "../config/env.js";
+import { RefreshToken } from "../modules/auth/refreshToken.model.js";
+import { INACTIVITY_TIMEOUT } from "../modules/auth/auth.service.js";
 
-type payload = Pick<JwtPayload, "iss" | "sub" | "iat" | "exp">;
+interface AccessTokenPayload {
+  user_id: string;
+  session_id: string;
+}
 
-export function makeJWT(userID: string, expiresIn: number, secret: string ): string {
-  const jwtToken = jwt.sign(
+export function makeJWT(
+  user_id: string,
+  session_id: string,
+  expires_in: number,
+  secret: string
+): string {
+  return jwt.sign(
     {
       iss: "restaurant-api",
-      sub: userID,
+      sub: user_id,
+      sid: session_id,
     },
     secret,
-    {
-      expiresIn,
-    }
+    { expiresIn: expires_in }
   );
-
-  return jwtToken;
 }
 
-export function validateJWT(tokenString: string, secret: string): string {
+export function validateJWT(
+  token_string: string,
+  secret: string
+): AccessTokenPayload {
   try {
-    const validated = jwt.verify(tokenString, secret);
+    const validated = jwt.verify(token_string, secret);
 
-    if (typeof validated === "string" || !validated.sub) {
-      throw new AppError("Invalid token", 401);
+    if (
+      typeof validated === "string" ||
+      typeof validated.sub !== "string" ||
+      typeof validated.sid !== "string" ||
+      validated.iss !== "restaurant-api"
+    ) {
+      throw new Error("Invalid token payload");
     }
 
-    return validated.sub;
-  } catch (err) {
-    throw new AppError("Invalid or expired token", 401);
+    return {
+      user_id: validated.sub,
+      session_id: validated.sid,
+    };
+  } catch {
+    throw new AppError("Invalid or expired access token", 401);
   }
 }
 
-export function extractBearerToken(authorization: string | undefined): string {
+export function extractBearerToken(
+  authorization: string | undefined
+): string {
   if (!authorization) {
-    throw new BadRequestError("Invalid request");
+    throw new AppError("Missing authorization header", 401);
   }
 
-  const arr = authorization.split(" ");
-  const schema = arr[0];
-  const token = arr[1];
+  const [schema, token, ...extra] = authorization.split(" ");
 
-  if (schema !== "Bearer" || !token || arr.length !== 2) {
-    throw new BadRequestError("Invalid request");
+  if (schema !== "Bearer" || !token || extra.length > 0) {
+    throw new BadRequestError("Invalid authorization header");
   }
 
   return token;
 }
 
 export function getBearerToken(req: Request): string {
-  const BearerToken = req.get("Authorization");
-  if (!BearerToken) {
-    throw new BadRequestError("Invalid request");
-  }
-
-  const token = extractBearerToken(BearerToken);
-  return token;
+  return extractBearerToken(req.get("Authorization"));
 }
 
-export function authenticate(
+export async function authenticate(
   req: Request,
   res: Response,
   next: NextFunction
 ) {
   const token = getBearerToken(req);
 
-  const user_id = validateJWT(token, env.JWT_SECRET);
+  const { user_id, session_id } = validateJWT(
+    token,
+    env.JWT_SECRET
+  );
+
+  const session = await RefreshToken.findById(session_id);
+
+  const now = Date.now();
+
+  if (
+    !session ||
+    session.user_id.toString() !== user_id ||
+    session.revoked_at !== null ||
+    session.expires_at.getTime() <= now
+  ) {
+    throw new AppError("Invalid or expired session", 401);
+  }
+
+  if (
+    now - session.last_activity_at.getTime() >= INACTIVITY_TIMEOUT
+  ) {
+    session.revoked_at = new Date(now);
+    await session.save();
+
+    throw new AppError("Session expired due to inactivity", 401);
+  }
+
+  session.last_activity_at = new Date(now);
+  await session.save();
 
   res.locals.user_id = user_id;
+  res.locals.session_id = session_id;
 
   next();
 }

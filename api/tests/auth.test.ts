@@ -21,14 +21,18 @@ describe("Password Hashing", () => {
 
 describe("JWT", () => {
   const user_id = "675c9a2f8e1234567890abcd";
+  const session_id = "abcdef1234567890abcdef1234567890";
   const secret = "test_secret";
 
-  it("should return the correct user ID for a valid token", () => {
-    const token = makeJWT(user_id, 3600, secret);
+  it("should return the correct user ID and session ID for a valid token", () => {
+    const token = makeJWT(user_id, session_id, 3600, secret);
 
     const result = validateJWT(token, secret);
 
-    expect(result).toBe(user_id);
+    expect(result).toEqual({
+      user_id,
+      session_id,
+    });
   });
 
   it("should reject an invalid token", () => {
@@ -36,7 +40,7 @@ describe("JWT", () => {
   });
 
   it("should reject a token signed with a different secret", () => {
-    const token = makeJWT(user_id, 3600, secret);
+    const token = makeJWT(user_id, session_id, 3600, secret);
 
     expect(() => validateJWT(token, "wrong_secret")).toThrow();
   });
