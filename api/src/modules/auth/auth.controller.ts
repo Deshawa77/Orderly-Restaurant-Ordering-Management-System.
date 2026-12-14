@@ -2,10 +2,11 @@ import type { Request, Response } from "express";
 import { signup_schema, login_schema } from "./auth.validation.js";
 import { ValidationError } from "../../errors/ValidationError.js";
 import argon2 from "argon2";
-import { find_user_by_email , register_user, createRefreshToken, ACCESS_TOKEN_EXPIRY } from "./auth.service.js";
+import { find_user_by_email , register_user, createRefreshToken, getUserDetails, userForRefreshToken, ACCESS_TOKEN_EXPIRY } from "./auth.service.js";
 import { AppError } from "../../errors/AppError.js";
-import { makeJWT, validateJWT } from "../../middleware/authenticate.js";
+import { makeJWT, validateJWT, getBearerToken } from "../../middleware/authenticate.js";
 import { env } from "../../config/env.js";
+import { createHash } from "node:crypto";
 
 export async function signup(req: Request, res: Response) {
   const result = signup_schema.safeParse(req.body);
@@ -95,4 +96,62 @@ export async function hashPassword(password: string): Promise<string> {
 
 export async function checkPasswordHash(password: string, hash: string): Promise<boolean> {
   return argon2.verify(hash, password);
+}
+
+export async function getProfile(req: Request, res: Response) {
+  const validatedUserId = res.locals.user_id
+  const details = await getUserDetails(validatedUserId);
+
+  if (!details) {
+    throw new AppError("User not found", 404);
+  }
+
+  res.status(200).json({
+    user: details,
+  });
+}
+
+export async function refresh(req: Request, res: Response) {
+  const refresh_token = getBearerToken(req);
+  const token_hash = createHash("sha256")
+    .update(refresh_token)
+    .digest("hex");
+
+  const result = await userForRefreshToken(token_hash);
+  if (
+      !result ||
+      result.expires_at.getTime() < Date.now() ||
+      result.revoked_at !== null
+    ) {
+      throw new AppError("Invalid or expired refresh token", 401);
+  }
+
+  const token = makeJWT(
+    result.user_id.toString(),
+    ACCESS_TOKEN_EXPIRY,
+    env.JWT_SECRET
+  );
+
+  res.status(200).json({ token });
+}
+
+export async function logout(req: Request, res: Response) {
+  const refresh_token = getBearerToken(req);
+  const token_hash = createHash("sha256")
+    .update(refresh_token)
+    .digest("hex");
+  const result = await userForRefreshToken(token_hash);
+  if (
+      !result ||
+      result.expires_at.getTime() < Date.now() ||
+      result.revoked_at !== null
+    ) {
+      throw new AppError("Invalid or expired refresh token", 401);
+  }
+  result.revoked_at = new Date();
+  await result.save();
+
+  res.status(204).json({
+    message: "Successfully logged out",
+  });
 }

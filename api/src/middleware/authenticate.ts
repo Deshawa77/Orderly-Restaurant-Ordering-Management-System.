@@ -5,6 +5,7 @@ import { BadRequestError } from "../errors/BadRequestError.js";
 import { auth } from "../modules/auth/auth.routes.js";
 import type { Request, Response, NextFunction } from "express";
 import { randomBytes } from "crypto";
+import { env } from "../config/env.js";
 
 type payload = Pick<JwtPayload, "iss" | "sub" | "iat" | "exp">;
 
@@ -63,9 +64,16 @@ export function getBearerToken(req: Request): string {
   return token;
 }
 
-export function makeRefreshToken(): string {
-  const random = randomBytes(32);
-  const refresh_token = random.toString("hex");
+export function authenticate(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const token = getBearerToken(req);
 
-  return refresh_token;
+  const user_id = validateJWT(token, env.JWT_SECRET);
+
+  res.locals.user_id = user_id;
+
+  next();
 }

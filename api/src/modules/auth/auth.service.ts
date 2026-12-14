@@ -2,7 +2,6 @@ import { User } from "./auth.model.js";
 import { RefreshToken } from "./refreshToken.model.js";
 import type { Types } from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
-import { makeRefreshToken } from "../../middleware/authenticate.js";
 
 export const ACCESS_TOKEN_EXPIRY = 60 * 60;
 export const REFRESH_TOKEN_EXPIRY = 60 * 60 * 24 * 60;
@@ -27,6 +26,14 @@ export async function find_user_by_email(email: string) {
   return await User.findOne({ email });
 }
 
+export function makeRefreshToken(): string {
+  const random = randomBytes(32);
+  const refresh_token = random.toString("hex");
+
+  return refresh_token;
+}
+
+
 export async function createRefreshToken(user_id: Types.ObjectId): Promise<string> {
   const refresh_token = makeRefreshToken();
 
@@ -48,4 +55,12 @@ export async function createRefreshToken(user_id: Types.ObjectId): Promise<strin
   await Refresh_Token.save();
 
   return refresh_token;
+}
+
+export async function getUserDetails(user_id: string) {
+  return await User.findById({ user_id }).select("-password");
+}
+
+export async function userForRefreshToken(token_hash: string) {
+  return await RefreshToken.findById(token_hash);
 }
