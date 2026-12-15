@@ -1,7 +1,8 @@
 
 import type { Request, Response } from "express";
-import { signup_schema, login_schema } from "./auth.validation.js";
+import { signup_schema, login_schema, change_password_schema, forgot_password_schema, reset_password_schema } from "./auth.validation.js";
 import { ValidationError } from "../../errors/ValidationError.js";
+import { User } from "./auth.model.js";
 import argon2 from "argon2";
 import {
   find_user_by_email,
@@ -13,10 +14,17 @@ import {
   REFRESH_TOKEN_EXPIRY,
   hashRefreshToken,
   INACTIVITY_TIMEOUT,
+  makePasswordResetToken,
+  hashPasswordResetToken,
+  storePasswordResetToken,
+  verifyPasswordResetToken,
+  updateUserPassword,
+  revokeUserRefreshTokens,
 } from "./auth.service.js";
 import { AppError } from "../../errors/AppError.js";
 import { makeJWT } from "../../middleware/authenticate.js";
 import { env } from "../../config/env.js";
+import { sendPasswordResetEmail } from "./email.service.js";
 
 export async function signup(req: Request, res: Response) {
   const result = signup_schema.safeParse(req.body);
@@ -217,4 +225,109 @@ export async function logout(req: Request, res: Response) {
   });
 
   res.status(204).send();
+}
+
+export async function forgot_password(req: Request, res: Response) {
+  const result = forgot_password_schema.safeParse(req.body);
+
+  if (!result.success) {
+    throw new ValidationError("Invalid email address");
+  }
+
+  const email = result.data.email;
+  const user = await find_user_by_email(email);
+
+  if (!user) {
+    return res.status(200).json({
+      message: "If an account exists, a password reset email will be sent.",
+    });
+  }
+
+  const raw_token = makePasswordResetToken();
+  const hashed_token = hashPasswordResetToken(raw_token);
+
+  await storePasswordResetToken(user._id, hashed_token);
+
+  const reset_link = `${env.FRONTEND_URL}/reset-password?token=${raw_token}`;
+
+  await sendPasswordResetEmail(email, reset_link);
+
+  return res.status(200).json({
+    message: "If an account exists, a password reset email will be sent.",
+  });
+}
+
+export async function reset_password(req: Request, res: Response) {
+  const result = reset_password_schema.safeParse(req.body);
+
+  if (!result.success) {
+    throw new ValidationError("Invalid password reset data");
+  }
+
+  const { token, new_password } = result.data;
+
+  const hashed_token = hashPasswordResetToken(token);
+  const reset_record = await verifyPasswordResetToken(hashed_token);
+
+  const hashed_password = await hashPassword(new_password);
+
+  await updateUserPassword(reset_record.user_id, hashed_password);
+  await revokeUserRefreshTokens(reset_record.user_id);
+
+  res.clearCookie("refresh_token", {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/api/auth",
+  });
+
+  return res.status(200).json({
+    message: "Password reset successfully",
+  });
+}
+
+export async function change_password(req: Request, res: Response) {
+  const result = change_password_schema.safeParse(req.body);
+
+  if (!result.success) {
+    throw new ValidationError("Invalid password data");
+  }
+
+  const { current_password, new_password } = result.data;
+  const user_id = res.locals.user_id;
+
+  if (current_password === new_password) {
+    throw new ValidationError("New password must be different");
+  }
+
+  const user_details = await User.findById(user_id);
+
+  if (!user_details) {
+    throw new AppError("User not found", 404);
+  }
+
+  const verify_password = await checkPasswordHash(
+    current_password,
+    user_details.password
+  );
+
+  if (!verify_password) {
+    throw new AppError("Invalid password", 401);
+  }
+
+  const hashed_new_password = await hashPassword(new_password);
+
+  await updateUserPassword(user_id, hashed_new_password);
+  await revokeUserRefreshTokens(user_id);
+
+  res.clearCookie("refresh_token", {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/api/auth",
+  });
+
+  return res.status(200).json({
+    message: "Password changed successfully",
+  });
 }
