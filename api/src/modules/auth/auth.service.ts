@@ -1,11 +1,15 @@
+
 import { User } from "./auth.model.js";
 import { RefreshToken } from "./refreshToken.model.js";
+import { PasswordResetToken } from "./passwordResetToken.model.js";
 import type { Types } from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
-import { makeRefreshToken } from "../../middleware/authenticate.js";
+import { AppError } from "../../errors/AppError.js";
 
 export const ACCESS_TOKEN_EXPIRY = 60 * 60;
 export const REFRESH_TOKEN_EXPIRY = 60 * 60 * 24 * 60;
+export const INACTIVITY_TIMEOUT = 60 * 60 * 24 * 1000; //milliseconds
+export const PASSWORD_RESET_TOKEN_EXPIRY = 60 * 15;
 
 export async function register_user(
   name: string,
@@ -27,25 +31,100 @@ export async function find_user_by_email(email: string) {
   return await User.findOne({ email });
 }
 
-export async function createRefreshToken(user_id: Types.ObjectId): Promise<string> {
-  const refresh_token = makeRefreshToken();
+export function makeRefreshToken(): string {
+  return randomBytes(32).toString("hex");
+}
 
-  const token_hash = createHash("sha256")
-    .update(refresh_token)
-    .digest("hex");
+export function hashRefreshToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function makePasswordResetToken(): string {
+  return randomBytes(32).toString("hex");
+}
+
+export function hashPasswordResetToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function createRefreshToken(
+  user_id: Types.ObjectId
+): Promise<{ refresh_token: string; session_id: string }> {
+  const refresh_token = makeRefreshToken();
+  const session_id = hashRefreshToken(refresh_token);
 
   const expires_at = new Date(
     Date.now() + REFRESH_TOKEN_EXPIRY * 1000
   );
 
   const Refresh_Token = new RefreshToken({
-    _id: token_hash,
+    _id: session_id,
     user_id,
     expires_at,
     revoked_at: null,
+    last_activity_at: new Date(),
   });
 
   await Refresh_Token.save();
 
-  return refresh_token;
+  return { refresh_token, session_id };
+}
+
+export async function getUserDetails(user_id: string) {
+  return await User.findById(user_id).select("-password");
+}
+
+export async function userForRefreshToken(token_hash: string) {
+  return await RefreshToken.findById(token_hash);
+}
+
+export async function storePasswordResetToken(
+  user_id: Types.ObjectId,
+  hashed_token: string
+): Promise<void> {
+  await PasswordResetToken.deleteMany({ user_id });
+
+  const password_reset_token = new PasswordResetToken({
+    _id: hashed_token,
+    user_id,
+    expires_at: new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY),
+  });
+
+  await password_reset_token.save();
+}
+
+export async function verifyPasswordResetToken(hashed_token: string) {
+  const result = await PasswordResetToken.findOne({_id: hashed_token,});
+
+  if (!result || result.used_at !== null || result.expires_at.getTime() <= Date.now()) {
+    throw new AppError("Invalid or expired password reset token", 400);
+  }
+
+  result.used_at = new Date();
+  await result.save();
+
+  return result;
+}
+
+export async function updateUserPassword(
+  user_id: Types.ObjectId,
+  hashed_password: string
+) {
+  return await User.findByIdAndUpdate(user_id, {
+    password: hashed_password,
+  });
+}
+
+export async function revokeUserRefreshTokens(
+  user_id: Types.ObjectId
+) {
+  return await RefreshToken.updateMany(
+    {
+      user_id,
+      revoked_at: null,
+    },
+    {
+      $set: { revoked_at: new Date() },
+    }
+  );
 }

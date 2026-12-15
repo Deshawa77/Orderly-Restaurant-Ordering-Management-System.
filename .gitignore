@@ -1,6 +1,12 @@
+# Dependencies
+node_modules/
+api/node_modules/
+web/node_modules/
+
 api/node_modules/
 api/dist/
 api/.env
+
 
 # ---- Web (React + Vite frontend) ----
 web/node_modules/
