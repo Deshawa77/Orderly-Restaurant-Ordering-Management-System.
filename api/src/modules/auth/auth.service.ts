@@ -5,6 +5,7 @@ import { PasswordResetToken } from "./passwordResetToken.model.js";
 import type { Types } from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { AppError } from "../../errors/AppError.js";
+import { BadRequestError } from "../../errors/BadRequestError.js";
 
 export const ACCESS_TOKEN_EXPIRY = 60 * 60;
 export const REFRESH_TOKEN_EXPIRY = 60 * 60 * 24 * 60;
@@ -14,7 +15,7 @@ export const PASSWORD_RESET_TOKEN_EXPIRY = 60 * 15;
 export async function register_user(
   name: string,
   email: string,
-  hashed_password: string
+  hashed_password: string,
 ) {
   const user = new User({
     name,
@@ -127,4 +128,42 @@ export async function revokeUserRefreshTokens(
       $set: { revoked_at: new Date() },
     }
   );
+}
+
+export async function findOrCreateGoogleUser(
+  google_id: string,
+  email: string,
+  name: string,
+  profile_picture: string | undefined,
+  email_verified: boolean,
+) {
+  const existing_google_user = await User.findOne({ google_id });
+
+  if (existing_google_user) {
+    if (existing_google_user.email !== email) {
+      throw new BadRequestError("Google account email mismatch");
+    }
+
+    return existing_google_user;
+  }
+
+  const existing_regular_user = await find_user_by_email(email);
+
+  if (existing_regular_user) {
+    throw new BadRequestError(
+      "An account with this email already exists. Please log in using your existing method."
+    );
+  }
+
+  const user = new User({
+    google_id,
+    email,
+    name,
+    profile_picture,
+    email_verified,
+    role: "CUSTOMER",
+  });
+
+  await user.save();
+  return user;
 }

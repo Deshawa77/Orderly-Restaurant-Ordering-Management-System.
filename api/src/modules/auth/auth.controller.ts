@@ -84,10 +84,9 @@ export async function login(req: Request, res: Response) {
     throw new AppError("Invalid email or password", 401);
   }
 
-  const verify_password = await checkPasswordHash(
-    password,
-    user.password
-  );
+  const verify_password = user.password
+    ? await checkPasswordHash(password, user.password)
+    : false;
 
   if (!verify_password) {
     throw new AppError("Invalid email or password", 401);
@@ -306,10 +305,9 @@ export async function change_password(req: Request, res: Response) {
     throw new AppError("User not found", 404);
   }
 
-  const verify_password = await checkPasswordHash(
+  const verify_password = user_details.password? await checkPasswordHash(
     current_password,
-    user_details.password
-  );
+    user_details.password) : false;
 
   if (!verify_password) {
     throw new AppError("Invalid password", 401);

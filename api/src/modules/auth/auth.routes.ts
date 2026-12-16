@@ -11,6 +11,7 @@ import {
   change_password,
 } from "./auth.controller.js";
 import { authenticate } from "../../middleware/authenticate.js";
+import { getGoogleAuth, googleCallback } from "./oauth.service.js";
 
 export const auth = Router();
 
@@ -29,3 +30,7 @@ auth.post("forgot-password", forgot_password);
 auth.post("reset-password", reset_password);
 
 auth.post("change-password", authenticate, change_password);
+
+auth.get("/google", getGoogleAuth);
+
+auth.get("google/callback", googleCallback);
