@@ -13,4 +13,7 @@ export const env = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD!,
   EMAIL_FROM: process.env.EMAIL_FROM!,
   FRONTEND_URL: process.env.FRONTEND_URL!,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID!,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET!,
+  GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL!,
 };

@@ -4,7 +4,11 @@ interface IUser {
   _id: Types.ObjectId;
   name: string;
   email: string;
-  password: string;
+  password?: string;
+  google_id?: string;
+  profile_picture?: string;
+  email_verified: boolean;
+  role: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,7 +29,26 @@ const user_schema = new Schema<IUser>(
     },
     password: {
       type: String,
-      required: true,
+      required: false,
+    },
+    google_id: {
+      type: String,
+      required: false,
+      unique: true,
+      sparse: true,
+    },
+    profile_picture: {
+      type: String,
+      required: false,
+    },
+    email_verified: {
+      type: Boolean,
+      default: false,
+    },
+    role: {
+      type: String,
+      enum: ["CUSTOMER", "ADMIN"],
+      default: "CUSTOMER",
     },
   },
   {
