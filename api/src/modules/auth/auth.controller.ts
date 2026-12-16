@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import { signup_schema, login_schema, change_password_schema, forgot_password_schema, reset_password_schema } from "./auth.validation.js";
 import { ValidationError } from "../../errors/ValidationError.js";
-import { User } from "./auth.model.js";
+import { User } from "../../models/auth.model.js";
 import argon2 from "argon2";
 import {
   find_user_by_email,
@@ -131,19 +131,6 @@ export async function checkPasswordHash(
   hash: string
 ): Promise<boolean> {
   return argon2.verify(hash, password);
-}
-
-export async function getProfile(req: Request, res: Response) {
-  const validatedUserId = res.locals.user_id;
-  const details = await getUserDetails(validatedUserId);
-
-  if (!details) {
-    throw new AppError("User not found", 404);
-  }
-
-  res.status(200).json({
-    user: details,
-  });
 }
 
 export async function refresh(req: Request, res: Response) {

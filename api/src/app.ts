@@ -2,6 +2,7 @@ import express, { urlencoded } from "express";
 import type { Request, Response } from "express";
 import { error_handler } from "./middleware/errorHandler.js";
 import { auth } from "./modules/auth/auth.routes.js";
+import { users } from "./modules/users/users.routes.js";
 import cookieParser from "cookie-parser";
 
 
@@ -14,6 +15,7 @@ export function buildAPP() {
   app.use(urlencoded);
 
   app.use("./api/auth", auth);
+  app.use("./api/users", users);
 
   app.get("/", (req: Request, res: Response) => {
     res.send("Hello, world!");

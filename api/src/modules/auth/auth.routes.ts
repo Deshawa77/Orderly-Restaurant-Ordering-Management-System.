@@ -3,7 +3,6 @@ import { Router } from "express";
 import {
   signup,
   login,
-  getProfile,
   refresh,
   logout,
   forgot_password,
@@ -18,8 +17,6 @@ export const auth = Router();
 auth.post("/signup", signup);
 
 auth.post("/login", login);
-
-auth.get("/me", authenticate, getProfile);
 
 auth.post("/refresh", refresh);
 
