@@ -1,7 +1,7 @@
 
-import { User } from "./auth.model.js";
-import { RefreshToken } from "./refreshToken.model.js";
-import { PasswordResetToken } from "./passwordResetToken.model.js";
+import { User } from "../../models/auth.model.js";
+import { RefreshToken } from "../../models/refreshToken.model.js";
+import { PasswordResetToken } from "../../models/passwordResetToken.model.js";
 import type { Types } from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { AppError } from "../../errors/AppError.js";

@@ -8,7 +8,6 @@ import {
   find_user_by_email,
   register_user,
   createRefreshToken,
-  getUserDetails,
   userForRefreshToken,
   ACCESS_TOKEN_EXPIRY,
   REFRESH_TOKEN_EXPIRY,
@@ -21,6 +20,7 @@ import {
   updateUserPassword,
   revokeUserRefreshTokens,
 } from "./auth.service.js";
+import { getUserDetails } from "../users/users.service.js"
 import { AppError } from "../../errors/AppError.js";
 import { makeJWT } from "../../middleware/authenticate.js";
 import { env } from "../../config/env.js";
