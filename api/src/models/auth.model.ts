@@ -1,4 +1,5 @@
 import { Schema, model, Types } from "mongoose";
+import { UserRole } from "../modules/users/user.types.js";
 
 interface IUser {
   _id: Types.ObjectId;
@@ -8,7 +9,7 @@ interface IUser {
   google_id?: string;
   profile_picture?: string;
   email_verified: boolean;
-  role: string;
+  role: UserRole;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,7 +48,7 @@ const user_schema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ["CUSTOMER", "ADMIN"],
+      enum: ["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF"],
       default: "CUSTOMER",
     },
   },
