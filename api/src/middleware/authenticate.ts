@@ -4,8 +4,8 @@ import { AppError } from "../errors/AppError.js";
 import { BadRequestError } from "../errors/BadRequestError.js";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../config/env.js";
-import { RefreshToken } from "../modules/auth/refreshToken.model.js";
-import { INACTIVITY_TIMEOUT } from "../modules/auth/auth.service.js";
+import { RefreshToken } from "../models/refreshToken.model.js";
+import { INACTIVITY_TIMEOUT, getUserRole } from "../modules/auth/auth.service.js";
 
 interface AccessTokenPayload {
   user_id: string;
@@ -111,8 +111,15 @@ export async function authenticate(
   session.last_activity_at = new Date(now);
   await session.save();
 
+  const user_role = await getUserRole(user_id);
+
+  if (!user_role) {
+    throw new AppError("User not found", 401);
+  }
+
   res.locals.user_id = user_id;
   res.locals.session_id = session_id;
+  res.locals.role = user_role.role;
 
   next();
 }
