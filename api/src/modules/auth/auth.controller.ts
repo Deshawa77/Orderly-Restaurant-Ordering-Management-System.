@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import { signup_schema, login_schema, change_password_schema, forgot_password_schema, reset_password_schema } from "./auth.validation.js";
 import { ValidationError } from "../../errors/ValidationError.js";
-import { User } from "../../models/auth.model.js";
+import { User } from "../../models/users.model.js";
 import argon2 from "argon2";
 import {
   find_user_by_email,

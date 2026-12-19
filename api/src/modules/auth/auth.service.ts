@@ -71,10 +71,6 @@ export async function createRefreshToken(
   return { refresh_token, session_id };
 }
 
-export async function getUserDetails(user_id: string) {
-  return await User.findById(user_id).select("-password");
-}
-
 export async function userForRefreshToken(token_hash: string) {
   return await RefreshToken.findById(token_hash);
 }
@@ -166,4 +162,8 @@ export async function findOrCreateGoogleUser(
 
   await user.save();
   return user;
+}
+
+export async function getUserRole(user_id: string) {
+  return await User.findById(user_id).select("role");
 }

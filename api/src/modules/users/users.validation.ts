@@ -13,3 +13,16 @@ export const update_role_schema = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i),
   role: z.enum(["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF"]),
 })
+
+export const delete_user_schema = z.object({
+  user_id: z.string().regex(/^[a-f\d]{24}$/i),
+})
+
+export const get_users_schema = z.object({
+  search: z.string().trim().min(1).optional(),
+  role: z.enum(["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF"]).optional(),
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  sort_by: z.enum(["name", "email", "createdAt"]).default("createdAt"),
+  sort_order: z.enum(["asc", "desc"]).default("asc"),
+});
