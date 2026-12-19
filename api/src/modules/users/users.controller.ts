@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
 import { AppError } from "../../errors/AppError.js";
 import { ValidationError } from "../../errors/ValidationError.js";
-import { updateUserData, getUserDetails, getAllUsers, getUser, updateUserRole, deleteUserData } from "./users.service.js";
-import { profile_update_schema, user_details_schema, update_role_schema, delete_user_schema, get_users_schema } from "./users.validation.js";
+import { updateUserData, getUserDetails, getAllUsers, getUser, updateUserRole, deleteUserData, updateUserStatus } from "./users.service.js";
+import { profile_update_schema, user_details_schema, update_role_schema, delete_user_schema, get_users_schema, change_users_status } from "./users.validation.js";
 import { CustomNotFoundError } from "../../errors/CustomNotFoundError.js";
 import { BadRequestError } from "../../errors/BadRequestError.js";
 
@@ -127,4 +127,37 @@ export async function deleteUser(req: Request, res: Response) {
   res.status(200).json({
     message: "User deleted successfully",
   });
+}
+
+export async function changeStatus(req: Request, res: Response) {
+  const user_id = req.params.id;
+
+  const results = change_users_status.safeParse({
+    is_active: req.body.is_active,
+  });
+
+  if (!results.success) {
+    throw new ValidationError("Invalid account status");
+  }
+
+  const { is_active } = results.data;
+
+  if (typeof user_id !== "string") {
+      throw new BadRequestError("Invalid user ID");
+    }
+
+    if (user_id === res.locals.user_id) {
+      throw new BadRequestError("You cannot delete your own account");
+  }
+
+  const updated_status = await updateUserStatus(user_id, is_active);
+
+  if (!updated_status) {
+    throw new CustomNotFoundError("User not found");
+  }
+
+  res.status(200).json({
+    message: "Status updated successfully",
+  });
+
 }

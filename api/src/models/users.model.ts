@@ -10,6 +10,7 @@ export interface IUser {
   profile_picture?: string;
   email_verified: boolean;
   role: UserRole;
+  is_active: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -50,6 +51,10 @@ const user_schema = new Schema<IUser>(
       type: String,
       enum: ["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF"],
       default: "CUSTOMER",
+    },
+    is_active: {
+      type: Boolean,
+      default: true,
     },
   },
   {
