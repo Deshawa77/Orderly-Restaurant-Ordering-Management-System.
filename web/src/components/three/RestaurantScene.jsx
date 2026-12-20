@@ -28,7 +28,7 @@ export default function RestaurantScene({ mode, reducedMotion }) {
         <directionalLight position={[-4, 2, -3]} intensity={1.4} color="#ffb36b" />
         <pointLight position={[-3, -1.5, 2.5]} intensity={18} color="#f4a63a" />
 
-        <ContourBackground pointer={pointer} reducedMotion={reducedMotion} />
+        <ContourBackground mode={mode} pointer={pointer} reducedMotion={reducedMotion} />
         <FloatingDishes mode={mode} pointer={pointer} reducedMotion={reducedMotion} />
       </Canvas>
     </div>

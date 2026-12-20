@@ -9,7 +9,7 @@ import { useAuth } from "../hooks/useAuth.js";
 import { useAuthForm } from "../hooks/useAuthForm.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 import { validateSignup } from "../utils/validation.js";
-import { getAuthErrorMessage } from "../utils/errorMessages.js";
+import { getErrorMessage } from "../utils/errorMessages.js";
 
 export default function SignupPage() {
   usePageTitle("Create account");
@@ -37,7 +37,7 @@ export default function SignupPage() {
       const destination = (location.state && location.state.from) || "/home";
       navigate(destination, { replace: true, state: { newAccount: true } });
     } catch (error) {
-      setServerError(getAuthErrorMessage(error, "signup"));
+      setServerError(getErrorMessage(error, "signup"));
       setLoading(false);
     }
   }

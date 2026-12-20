@@ -6,7 +6,7 @@ import vertexShader from "./shaders/fullscreen.vert.glsl?raw";
 import fragmentShader from "./shaders/contour.frag.glsl?raw";
 
 // Full-screen shader plane drawn behind everything else in the scene.
-export default function ContourBackground({ pointer, reducedMotion }) {
+export default function ContourBackground({ mode, pointer, reducedMotion }) {
   const material = useRef();
   const smoothMouse = useRef({ x: 0, y: 0, speed: 0 });
 
@@ -40,7 +40,11 @@ export default function ContourBackground({ pointer, reducedMotion }) {
     u.uMouse.value.set(mouse.x, mouse.y);
     u.uSpeed.value = mouse.speed;
     // Glow follows the dishes: left panel on desktop, top of the screen on mobile
-    u.uGlowCenter.value.set(isWide ? 0.27 : 0.5, isWide ? 0.7 : 0.82);
+    if (mode === "profile" || mode === "admin") {
+      u.uGlowCenter.value.set(isWide ? 0.17 : 0.5, isWide ? 0.68 : 0.88);
+    } else {
+      u.uGlowCenter.value.set(isWide ? 0.27 : 0.5, isWide ? 0.7 : 0.82);
+    }
   });
 
   return (
