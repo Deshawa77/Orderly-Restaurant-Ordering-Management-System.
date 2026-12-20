@@ -311,3 +311,25 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Buttons that are links */
+a.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* ---------- Loading screen (checking the session) ---------- */
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-height: 100svh;
+  color: var(--c-paper-dim);
+}
+
+.spinner-light {
+  border-color: rgba(245, 238, 226, 0.2);
+  border-top-color: var(--c-accent);
+}

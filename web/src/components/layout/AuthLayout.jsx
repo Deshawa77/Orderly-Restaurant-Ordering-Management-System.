@@ -19,7 +19,28 @@ const COPY = {
     intro: "Create a free account to browse the menu, send orders straight to the kitchen and keep track of every table.",
     ticket: "New guest",
   },
+  forgot: {
+    eyebrow: "Locked out?",
+    title: "No problem,",
+    accent: "we'll get you back in.",
+    intro: "Enter the email you signed up with and we'll send you a link to choose a new password. The link works for 15 minutes.",
+    ticket: "Password help",
+  },
+  reset: {
+    eyebrow: "Almost there",
+    title: "A fresh start,",
+    accent: "new password.",
+    intro: "Choose a new password for your account. You'll be signed out everywhere else, so only you can get in.",
+    ticket: "New password",
+  },
 };
+
+function getMode(pathname) {
+  if (pathname.startsWith("/signup")) return "signup";
+  if (pathname.startsWith("/forgot-password")) return "forgot";
+  if (pathname.startsWith("/reset-password")) return "reset";
+  return "login";
+}
 
 const STEPS = ["Order from your table", "Follow it live from the kitchen", "Pay and go - no waiting"];
 
@@ -29,7 +50,9 @@ const MARQUEE = ["Fresh from the pass", "Table-side ordering", "Live kitchen upd
 // an "order ticket" card with the form on the right.
 export default function AuthLayout() {
   const location = useLocation();
-  const mode = location.pathname.startsWith("/signup") ? "signup" : "login";
+  const mode = getMode(location.pathname);
+  // Forgot / reset password pages show a "back" link instead of the tabs
+  const showTabs = mode === "login" || mode === "signup";
   const copy = COPY[mode];
 
   // Printed on the ticket like a real kitchen docket
@@ -91,15 +114,21 @@ export default function AuthLayout() {
             <span>{time}</span>
           </div>
 
-          <nav className={"mode-switch is-" + mode} aria-label="Account">
-            <span className="mode-indicator" aria-hidden="true" />
-            <NavLink to="/login" state={location.state} replace>
-              Sign in
-            </NavLink>
-            <NavLink to="/signup" state={location.state} replace>
-              Create account
-            </NavLink>
-          </nav>
+          {showTabs ? (
+            <nav className={"mode-switch is-" + mode} aria-label="Account">
+              <span className="mode-indicator" aria-hidden="true" />
+              <NavLink to="/login" state={location.state} replace>
+                Sign in
+              </NavLink>
+              <NavLink to="/signup" state={location.state} replace>
+                Create account
+              </NavLink>
+            </nav>
+          ) : (
+            <Link className="back-link" to="/login">
+              ← Back to sign in
+            </Link>
+          )}
 
           <div className="ticket-tear" aria-hidden="true" />
 

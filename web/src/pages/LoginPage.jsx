@@ -4,15 +4,19 @@ import FormField from "../components/auth/FormField.jsx";
 import PasswordField from "../components/auth/PasswordField.jsx";
 import AlertMessage from "../components/auth/AlertMessage.jsx";
 import SubmitButton from "../components/auth/SubmitButton.jsx";
+import { GoogleIcon } from "../components/auth/Icons.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { useAuthForm } from "../hooks/useAuthForm.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 import { validateLogin } from "../utils/validation.js";
-import { getAuthErrorMessage } from "../utils/errorMessages.js";
+import { getErrorMessage } from "../utils/errorMessages.js";
+import { GOOGLE_LOGIN_URL } from "../services/authService.js";
+
+const GOOGLE_ENABLED = import.meta.env.VITE_GOOGLE_AUTH_ENABLED === "true";
 
 export default function LoginPage() {
   usePageTitle("Sign in");
-  const { login } = useAuth();
+  const { login, notice, setNotice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -26,6 +30,7 @@ export default function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setServerError("");
+    setNotice("");
 
     if (!validateAll()) return;
 
@@ -36,7 +41,7 @@ export default function LoginPage() {
       const destination = (location.state && location.state.from) || "/home";
       navigate(destination, { replace: true });
     } catch (error) {
-      setServerError(getAuthErrorMessage(error, "login"));
+      setServerError(getErrorMessage(error, "login"));
       setLoading(false);
     }
   }
@@ -49,6 +54,7 @@ export default function LoginPage() {
       </div>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <AlertMessage type="success">{notice}</AlertMessage>
         <AlertMessage>{serverError}</AlertMessage>
 
         <div className="reveal" style={{ "--d": 2 }}>
@@ -79,6 +85,9 @@ export default function LoginPage() {
             error={errors.password}
             disabled={loading}
           />
+          <Link className="forgot-link" to="/forgot-password">
+            Forgot password?
+          </Link>
         </div>
 
         <div className="reveal" style={{ "--d": 4 }}>
@@ -87,6 +96,19 @@ export default function LoginPage() {
           </SubmitButton>
         </div>
       </form>
+
+      {GOOGLE_ENABLED && (
+        <div className="reveal" style={{ "--d": 5 }}>
+          <p className="divider">
+            <span>or</span>
+          </p>
+          {/* Full page redirect: the API sends the user on to Google */}
+          <a className="btn-google" href={GOOGLE_LOGIN_URL}>
+            <GoogleIcon />
+            Continue with Google
+          </a>
+        </div>
+      )}
 
       <p className="form-switch reveal" style={{ "--d": 5 }}>
         New to Orderly?{" "}

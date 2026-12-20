@@ -545,3 +545,68 @@
     font-size: 1.5rem;
   }
 }
+
+/* ---------- Forgot / reset password extras ---------- */
+.back-link {
+  display: inline-block;
+  padding: 0.55rem 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--c-paper-dim);
+}
+
+.back-link:hover {
+  color: var(--c-accent);
+}
+
+.forgot-link {
+  display: block;
+  margin: -0.4rem 0 1rem;
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--c-paper-dim);
+  text-underline-offset: 3px;
+}
+
+.forgot-link:hover {
+  color: var(--c-accent);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1.2rem 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-paper-faint);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--c-line);
+}
+
+.btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 50px;
+  border: 1px solid rgba(245, 238, 226, 0.18);
+  border-radius: var(--radius);
+  background: rgba(245, 238, 226, 0.04);
+  color: var(--c-paper);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.btn-google:hover {
+  border-color: var(--c-paper-dim);
+  background: rgba(245, 238, 226, 0.08);
+}
