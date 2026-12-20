@@ -17,7 +17,18 @@ const DISHES = [
   { name: "coffee", angle: Math.PI * 1.5, Model: Coffee, scale: 1 },
 ];
 
-const FRONT_DISH = { login: "burger", signup: "pizza", home: "coffee" };
+const FRONT_DISH = {
+  login: "burger",
+  signup: "pizza",
+  forgot: "donut",
+  home: "coffee",
+  profile: "donut",
+  admin: "burger",
+};
+
+// On the profile and admin pages the content needs the space, so the dishes
+// shrink into the top-left corner
+const COMPACT_MODES = ["profile", "admin"];
 
 // Small garnish that drifts around the ring the other way
 const GARNISH = [
@@ -68,15 +79,25 @@ export default function FloatingDishes({ mode, pointer, reducedMotion }) {
     // The dish at the front of the ring is closer to the camera (z = ring
     // radius), so perspective pushes it outwards. Dividing by that factor
     // puts the front dish where we actually want it on screen.
-    const scale = isWide
-      ? Math.min(viewport.width / 12, viewport.height / 6.2)
-      : Math.min(viewport.width / 4.6, viewport.height / 9);
+    const compact = COMPACT_MODES.includes(mode);
+    let scale;
+    let x;
+    let y;
+    if (isWide) {
+      scale = compact
+        ? Math.min(viewport.width / 22, viewport.height / 10)
+        : Math.min(viewport.width / 12, viewport.height / 6.2);
+      x = compact ? -viewport.width * 0.33 : -viewport.width * 0.25;
+      y = compact ? viewport.height * 0.16 : viewport.height * 0.2;
+    } else {
+      scale = compact
+        ? Math.min(viewport.width / 7, viewport.height / 14)
+        : Math.min(viewport.width / 4.6, viewport.height / 9);
+      x = 0;
+      y = compact ? viewport.height * 0.38 : viewport.height * 0.32;
+    }
     const perspective = CAMERA_Z / (CAMERA_Z - RING_RADIUS * scale);
-    const target = {
-      x: isWide ? (-viewport.width * 0.25) / perspective : 0,
-      y: (isWide ? viewport.height * 0.2 : viewport.height * 0.32) / perspective,
-      scale,
-    };
+    const target = { x: x / perspective, y: y / perspective, scale };
 
     const front = DISHES.find((dish) => dish.name === FRONT_DISH[mode]) || DISHES[0];
     const ringAngle = -front.angle + pointer.current.x * 0.35;

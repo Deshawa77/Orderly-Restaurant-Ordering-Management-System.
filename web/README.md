@@ -5,19 +5,20 @@ It is built with **React + Vite** (JavaScript). The animated 3D background is
 **three.js** through **React Three Fiber**. It talks to the Node/Express API in
 `../api` through `/api/...`.
 
-So far it has the **Sign up** and **Sign in** pages, plus a protected **Home**
-page that shows the logged-in user.
+Pages so far: **Sign in**, **Sign up**, **Forgot password**, **Reset password**,
+and, once signed in, **Home**, **Profile** (edit details, change password) and
+**Manage users** (admin only).
 
 ## Running it
 
 ```bash
 cd web
 npm install
-cp .env.example .env      # optional, only if the API isn't on localhost:8080
+cp .env.example .env      # ports and API address (all local ports are 5000-5999)
 npm run dev               # http://localhost:5173
 ```
 
-The API must be running (default `http://localhost:8080`). Vite forwards every
+The API must be running on `http://localhost:5050` (set `PORT=5050` in `api/.env`). Vite forwards every
 `/api` request to it, so the browser only ever talks to one origin. The API has
 no CORS headers, so this proxy is what makes the requests work.
 
@@ -42,31 +43,40 @@ web/
 └── src/
     ├── main.jsx            entry point (router + auth provider)
     ├── App.jsx             routes + the 3D scene
-    ├── pages/              LoginPage, SignupPage, HomePage
+    ├── pages/              Login, Signup, ForgotPassword, ResetPassword, Home, Profile, AdminUsers
     ├── components/
     │   ├── auth/           FormField, PasswordField, PasswordChecklist, AlertMessage, SubmitButton, Icons
-    │   ├── layout/         AuthLayout (brand panel + "order ticket" card)
+    │   ├── account/        Avatar, RoleBadge
+    │   ├── layout/         AuthLayout (signed-out frame), AppLayout (signed-in top bar)
     │   ├── routing/        ProtectedRoute, GuestRoute
     │   └── three/          RestaurantScene (canvas), ContourBackground (shader), FloatingDishes, Dishes, shaders/
     ├── context/            AuthContext (user state, login / signup / logout)
-    ├── services/           api.js (fetch wrapper), authService.js, ApiError.js
+    ├── services/           api.js (fetch + token refresh), authService.js, userService.js, ApiError.js
     ├── hooks/              useAuth, useAuthForm, usePointer, useReducedMotion, usePageTitle
-    ├── utils/              validation, errorMessages, jwt, storage, webgl
-    ├── styles/             global.css (tokens), auth.css, home.css
+    ├── utils/              validation, permissions, errorMessages, jwt, storage, format, webgl
+    ├── styles/             global.css (tokens), auth.css, app.css
     └── assets/             logo
 ```
 
 ## How it matches the API
 
-| Frontend | API (`api/src/modules/auth`) |
+| Page / feature | API endpoint |
 |---|---|
-| `signupUser()` → `POST /api/auth/signup` `{ name, email, password }` | `signup` controller, `signup_schema` |
-| `loginUser()` → `POST /api/auth/login` `{ email, password }` | `login` controller, `login_schema` |
-| `utils/validation.js` | Same rules as the zod schemas: name at least 3 characters (trimmed), zod's email pattern, and a password of 8+ characters with upper, lower, number and special characters |
-| Error banner | Reads `{ error }` from `errorHandler.ts` and maps the status code to a friendly message |
-| Session | `access_token`, `refresh_token` and `user` are saved in `localStorage`. An expired access token (1 hour) signs the user out, because the API has no refresh endpoint yet |
+| Sign up | `POST /api/auth/signup` `{ name, email, password }` |
+| Sign in | `POST /api/auth/login` `{ email, password }`, then `GET /api/users/me` for the role |
+| Stay signed in | Access token (1 hour) in `localStorage`; refresh token is the API's **httpOnly cookie**. On a 401 "access token" error `services/api.js` calls `POST /api/auth/refresh` and retries once |
+| Sign out | `POST /api/auth/logout` (revokes the session, clears the cookie) |
+| Forgot password | `POST /api/auth/forgot-password` `{ email }` |
+| Reset password | `/reset-password?token=...` (the link in the email) → `POST /api/auth/reset-password` `{ token, new_password }` |
+| Profile | `GET` / `PATCH /api/users/me` `{ name?, profile_picture? }` |
+| Change password | `POST /api/auth/change-password` `{ current_password, new_password }` → API ends every session, so the user signs in again |
+| Manage users (ADMIN, `USER_MANAGE`) | `GET /api/users?search&role&page&limit&sort_by&sort_order`, `PATCH /api/users/:id/role`, `DELETE /api/users/:id` |
+| Google sign in | `GET /api/auth/google` - hidden until `VITE_GOOGLE_AUTH_ENABLED=true` (the callback currently returns JSON instead of redirecting back) |
 
-`confirmPassword` is only checked in the browser and is never sent.
+`utils/validation.js` copies the zod schemas (name 3-100, email up to 254, password
+8-128 with upper, lower, number and a non-space special character; profile name 1-50).
+`utils/permissions.js` copies `rolePermissions.ts` to decide which links to show;
+the API still checks every request.
 
 ## 3D / animation notes
 
@@ -83,5 +93,5 @@ web/
 ## Docker
 
 `Dockerfile` builds the app with Node and serves `dist/` with Nginx on port 80.
-`nginx.conf` sends `/api/` to a service called `api` on port 8080, so the
+`nginx.conf` sends `/api/` to a service called `api` on port 5050, so the
 root `compose.yaml` should name the backend service `api`.
