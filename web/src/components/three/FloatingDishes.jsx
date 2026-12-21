@@ -23,12 +23,11 @@ const FRONT_DISH = {
   forgot: "donut",
   home: "coffee",
   profile: "donut",
-  admin: "burger",
 };
 
-// On the profile and admin pages the content needs the space, so the dishes
+// On the profile page the content needs the space, so the dishes
 // shrink into the top-left corner
-const COMPACT_MODES = ["profile", "admin"];
+const COMPACT_MODES = ["profile"];
 
 // Small garnish that drifts around the ring the other way
 const GARNISH = [
@@ -84,17 +83,21 @@ export default function FloatingDishes({ mode, pointer, reducedMotion }) {
     let x;
     let y;
     if (isWide) {
-      scale = compact
-        ? Math.min(viewport.width / 22, viewport.height / 10)
-        : Math.min(viewport.width / 12, viewport.height / 6.2);
-      x = compact ? -viewport.width * 0.33 : -viewport.width * 0.25;
+      if (compact) {
+        scale = Math.min(viewport.width / 22, viewport.height / 10);
+        x = -viewport.width * 0.33;
+      } else {
+        scale = Math.min(viewport.width / 12, viewport.height / 6.2);
+        x = -viewport.width * 0.25;
+      }
       y = compact ? viewport.height * 0.16 : viewport.height * 0.2;
     } else {
       scale = compact
         ? Math.min(viewport.width / 7, viewport.height / 14)
         : Math.min(viewport.width / 4.6, viewport.height / 9);
       x = 0;
-      y = compact ? viewport.height * 0.38 : viewport.height * 0.32;
+      // Compact pages: sit in the gap between the top bar and the content
+      y = compact ? viewport.height * 0.26 : viewport.height * 0.32;
     }
     const perspective = CAMERA_Z / (CAMERA_Z - RING_RADIUS * scale);
     const target = { x: x / perspective, y: y / perspective, scale };

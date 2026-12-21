@@ -17,6 +17,9 @@ export const LIMITS = {
   emailMax: 254,
   passwordMin: 8,
   passwordMax: 128,
+  categoryNameMin: 2,
+  categoryNameMax: 50,
+  categoryDescriptionMax: 200,
 };
 
 export const PASSWORD_RULES = [
@@ -178,11 +181,76 @@ export function validateProfile(values) {
     nameError = "Name must not exceed 50 characters";
   }
 
-  let pictureError = "";
-  const picture = values.profilePicture.trim();
-  if (picture.length > 0 && !/^https?:\/\/\S+\.\S+/.test(picture)) {
-    pictureError = "Please enter a full image link starting with http:// or https://";
+  return onlyErrors({ name: nameError, profilePicture: validateImageLink(values.profilePicture) });
+}
+
+// Optional image link: blank is fine, otherwise it must look like a web address
+export function validateImageLink(link) {
+  const value = link.trim();
+  if (value.length > 0 && !/^https?:\/\/\S+\.\S+/.test(value)) {
+    return "Please enter a full image link starting with http:// or https://";
+  }
+  return "";
+}
+
+// create_category_schema (backend/api branch): name 2-50 characters,
+// description up to 200 (optional), image must be a URL (optional)
+export function validateCategory(values) {
+  const name = values.name.trim();
+  let nameError = "";
+  if (name.length === 0) {
+    nameError = "Please enter a category name";
+  } else if (name.length < LIMITS.categoryNameMin) {
+    nameError = "Name must be at least 2 characters";
+  } else if (name.length > LIMITS.categoryNameMax) {
+    nameError = "Name must not exceed 50 characters";
   }
 
-  return onlyErrors({ name: nameError, profilePicture: pictureError });
+  let descriptionError = "";
+  if (values.description.trim().length > LIMITS.categoryDescriptionMax) {
+    descriptionError = "Description must not exceed 200 characters";
+  }
+
+  return onlyErrors({
+    name: nameError,
+    description: descriptionError,
+    image: validateImageLink(values.image),
+  });
+}
+
+// New order form (sample orders for now): customer name 2-60 characters
+// and at least one dish
+export function validateOrder(values) {
+  const name = values.customerName.trim();
+  let nameError = "";
+  if (name.length === 0) nameError = "Please enter the customer's name";
+  else if (name.length < 2) nameError = "Name must be at least 2 characters";
+  else if (name.length > 60) nameError = "Name must not exceed 60 characters";
+
+  return onlyErrors({
+    customerName: nameError,
+    lines: values.lines.length === 0 ? "Add at least one dish" : "",
+  });
+}
+
+// Menu item form: name 2-60 characters, a category, and a price above 0
+// and up to 1000 with at most two decimal places
+export function validateMenuItem(values) {
+  const name = values.name.trim();
+  let nameError = "";
+  if (name.length === 0) nameError = "Please enter the dish name";
+  else if (name.length < 2) nameError = "Name must be at least 2 characters";
+  else if (name.length > 60) nameError = "Name must not exceed 60 characters";
+
+  let priceError = "";
+  const price = values.price.trim();
+  if (price.length === 0) priceError = "Please enter a price";
+  else if (!/^\d+(\.\d{1,2})?$/.test(price)) priceError = "Enter a price like 9.50";
+  else if (Number(price) <= 0 || Number(price) > 1000) priceError = "Price must be between 0.01 and 1000";
+
+  return onlyErrors({
+    name: nameError,
+    category: values.category ? "" : "Please choose a category",
+    price: priceError,
+  });
 }

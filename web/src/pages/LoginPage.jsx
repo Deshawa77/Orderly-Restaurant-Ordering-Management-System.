@@ -11,6 +11,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js";
 import { validateLogin } from "../utils/validation.js";
 import { getErrorMessage } from "../utils/errorMessages.js";
 import { GOOGLE_LOGIN_URL } from "../services/authService.js";
+import { getHomePath } from "../utils/permissions.js";
 
 const GOOGLE_ENABLED = import.meta.env.VITE_GOOGLE_AUTH_ENABLED === "true";
 
@@ -36,9 +37,10 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await login(values);
-      // Go back to the page they wanted, or the home page
-      const destination = (location.state && location.state.from) || "/home";
+      const profile = await login(values);
+      // Go back to the page they wanted, or their home page
+      // (the admin dashboard for admins)
+      const destination = (location.state && location.state.from) || getHomePath(profile);
       navigate(destination, { replace: true });
     } catch (error) {
       setServerError(getErrorMessage(error, "login"));

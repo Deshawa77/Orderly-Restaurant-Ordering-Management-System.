@@ -29,6 +29,7 @@ no CORS headers, so this proxy is what makes the requests work.
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Unit tests (Mocha, TDD interface, Chai `assert`) |
 | `npm run lint` | ESLint static analysis |
+| `npm run create-admin` | Create or check the admin account from `ADMIN_*` in `.env` (see below) |
 
 ## Folder structure
 
@@ -39,23 +40,33 @@ web/
 ├── eslint.config.js
 ├── Dockerfile, nginx.conf  container build: React build served by Nginx, /api proxied
 ├── public/                 favicon
+├── scripts/                create-admin.js (Node script, reads web/.env)
 ├── test/                   Mocha unit tests for utils
 └── src/
     ├── main.jsx            entry point (router + auth provider)
     ├── App.jsx             routes + the 3D scene
-    ├── pages/              Login, Signup, ForgotPassword, ResetPassword, Home, Profile, AdminUsers
+    ├── pages/              Login, Signup, ForgotPassword, ResetPassword, Home, Profile,
+    │                       AdminDashboard, AdminOrders, AdminMenu, AdminCategories,
+    │                       AdminUsers, AdminUserDetail, AdminAnalytics, AdminSettings
     ├── components/
     │   ├── auth/           FormField, PasswordField, PasswordChecklist, AlertMessage, SubmitButton, Icons
-    │   ├── account/        Avatar, RoleBadge
-    │   ├── layout/         AuthLayout (signed-out frame), AppLayout (signed-in top bar)
+    │   ├── account/        Avatar, RoleBadge, StatusBadge
+    │   ├── admin/          AdminHeader, StatCard, SalesChart (SVG), PopularItems, ConfirmDialog,
+    │   │                   OrderStatusBadge, FoodThumb, AdminIcons
+    │   ├── layout/         AuthLayout (signed-out frame), AppLayout (signed-in top bar), AdminLayout (admin sidebar)
     │   ├── routing/        ProtectedRoute, GuestRoute
     │   └── three/          RestaurantScene (canvas), ContourBackground (shader), FloatingDishes, Dishes, shaders/
     ├── context/            AuthContext (user state, login / signup / logout)
-    ├── services/           api.js (fetch + token refresh), authService.js, userService.js, ApiError.js
-    ├── hooks/              useAuth, useAuthForm, usePointer, useReducedMotion, usePageTitle
-    ├── utils/              validation, permissions, errorMessages, jwt, storage, format, webgl
-    ├── styles/             global.css (tokens), auth.css, app.css
-    └── assets/             logo
+    ├── services/           api.js (fetch + token refresh), authService.js, userService.js, categoryService.js,
+    │                       orderService.js, menuService.js, ApiError.js
+    ├── data/               sampleData.js + sampleStore.js (sample orders / menu / sales until the API has them)
+    ├── config.js           USE_SAMPLE_DATA switch
+    ├── hooks/              useAuth, useAuthForm, useConfirmDelete, useCountUp, useTilt, usePointer,
+    │                       useReducedMotion, usePageTitle
+    ├── utils/              validation, permissions, adminFeatures, account, orders, chart, query, errorMessages,
+    │                       jwt, storage, format, motion, webgl
+    ├── styles/             global.css (tokens), auth.css, app.css, admin.css (dashboard)
+    └── assets/             logo, venue-dining.webp (promo card photo, 760px wide)
 ```
 
 ## How it matches the API
@@ -70,13 +81,60 @@ web/
 | Reset password | `/reset-password?token=...` (the link in the email) → `POST /api/auth/reset-password` `{ token, new_password }` |
 | Profile | `GET` / `PATCH /api/users/me` `{ name?, profile_picture? }` |
 | Change password | `POST /api/auth/change-password` `{ current_password, new_password }` → API ends every session, so the user signs in again |
-| Manage users (ADMIN, `USER_MANAGE`) | `GET /api/users?search&role&page&limit&sort_by&sort_order`, `PATCH /api/users/:id/role`, `DELETE /api/users/:id` |
+| Admin dashboard `/admin` (ADMIN) | `GET /api/users?role=X&limit=1` per role for the totals, `GET /api/users?sort_by=createdAt&sort_order=desc&limit=5` for the newest accounts |
+| Manage users `/admin/users` (`USER_MANAGE`) | `GET /api/users?search&role&page&limit&sort_by&sort_order`, `PATCH /api/users/:id/role`, `PATCH /api/users/:id/status` `{ is_active }`*, `DELETE /api/users/:id` |
+| User details `/admin/users/:id` | `GET /api/users/:id` (`{ user: null }` means not found) |
+| Menu categories `/admin/categories` (`CATEGORY_MANAGE`) | `GET /api/categories?name&is_active&page&limit&sort_by&sort_order`*, `POST /api/categories` `{ name, description?, image? }`* |
 | Google sign in | `GET /api/auth/google` - hidden until `VITE_GOOGLE_AUTH_ENABLED=true` (the callback currently returns JSON instead of redirecting back) |
+
+\* Only on the `backend/api` branch so far. On `main` these answer 404 and the page says the newer API is needed.
 
 `utils/validation.js` copies the zod schemas (name 3-100, email up to 254, password
 8-128 with upper, lower, number and a non-space special character; profile name 1-50).
 `utils/permissions.js` copies `rolePermissions.ts` to decide which links to show;
 the API still checks every request.
+
+## Admin dashboard
+
+`/admin` uses a sidebar layout (Dashboard, Orders, Menu, Categories, Customers, Analytics, Settings) with a
+dining-room theme: sandstone arch, copper tubes, warm lights and a dark marble floor, drawn in CSS/SVG.
+The "Good Food. Happy Customers." card uses a photo of the dining room under a dark gradient so the text
+stays readable. The 3D scene is only loaded on the customer pages.
+
+| Part | Data |
+|---|---|
+| Total Customers, Customers page, user details, categories | Real API (`/api/users`, `/api/categories`) |
+| Total Orders, Revenue, Active Orders, Sales Overview, Recent Orders, Popular Menu Items, Orders page, Menu page, Analytics | **Sample data** for now (`src/data/`): the API has no orders or menu-items module yet |
+
+Every list has a **Delete** action. It asks first in a confirmation dialog (`ConfirmDialog`, Escape cancels),
+then calls the service.
+
+- **Real API:** `DELETE /api/users/:id` already works.
+- **Not in the API yet:** `DELETE /api/categories/:id`. The dialog says so until the route exists.
+- **Sample data:** deleting orders and menu items changes the sample data until the page reloads.
+
+When the backend adds the orders and menu endpoints, set `VITE_USE_SAMPLE_DATA=false` in `web/.env` and
+restart `npm run dev`. `services/orderService.js` and `services/menuService.js` already contain the real
+calls they will make (`GET/POST /api/orders`, `PATCH /api/orders/:id/status`, `DELETE /api/orders/:id`,
+`GET /api/orders/summary`, `GET /api/orders/sales?range=`, `GET/POST /api/menu-items`,
+`GET /api/menu-items/popular`, `PATCH` / `DELETE /api/menu-items/:id`). The sample store answers in the same
+shapes, so the pages don't change. If the backend picks different paths, only those two service files need editing.
+
+## Admin account
+
+The API gives every new account the `CUSTOMER` role and has no endpoint that can create the
+first admin. To set one up for local development:
+
+1. Fill in `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `web/.env` (placeholders are in
+   `.env.example`). `web/.env` is gitignored. These names have **no `VITE_` prefix**, so Vite never
+   puts them in the browser bundle, and the React code never reads them.
+2. With the API running, run `npm run create-admin`. It signs up the account (or signs in if it
+   exists) and checks the role.
+3. The first time, it prints one `mongosh` command that sets the role to `ADMIN`. Run it, then run
+   `npm run create-admin` again. After that, admins can change anyone's role from **Admin → Users**.
+
+Admins land on `/admin` after signing in. Everyone else lands on `/home`, and `/admin/*` sends them back there.
+You can't change your own role or status, so an admin can't lock themselves out.
 
 ## 3D / animation notes
 
@@ -89,6 +147,14 @@ the API still checks every request.
 - With no WebGL2 there is a CSS gradient instead. When `prefers-reduced-motion` is
   on, the scene stops animating and the CSS animations are turned off.
 - The pixel ratio is capped (1.25 on desktop, 2 on mobile).
+- The admin pages have no WebGL. Their depth comes from CSS 3D transforms:
+  - Cards marked `data-tilt` (stat cards, quick actions, the promo card) lean towards the mouse with
+    a soft glare. `useTilt` uses one `pointermove` listener for the whole page and updates once per
+    animation frame.
+  - The promo photo slowly zooms and moves against the tilt, and the background arch drifts with the mouse.
+  - Cards rise in one after another, the stat numbers count up (`useCountUp`) and the sales line draws
+    itself when the range changes.
+  - Tilt and parallax are off on touch screens; with `prefers-reduced-motion` all of it is off.
 
 ## Docker
 

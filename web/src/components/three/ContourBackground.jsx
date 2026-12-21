@@ -40,7 +40,7 @@ export default function ContourBackground({ mode, pointer, reducedMotion }) {
     u.uMouse.value.set(mouse.x, mouse.y);
     u.uSpeed.value = mouse.speed;
     // Glow follows the dishes: left panel on desktop, top of the screen on mobile
-    if (mode === "profile" || mode === "admin") {
+    if (mode === "profile") {
       u.uGlowCenter.value.set(isWide ? 0.17 : 0.5, isWide ? 0.68 : 0.88);
     } else {
       u.uGlowCenter.value.set(isWide ? 0.27 : 0.5, isWide ? 0.7 : 0.82);
