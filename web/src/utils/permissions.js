@@ -30,3 +30,9 @@ export function hasPermission(role, permission) {
   const permissions = ROLE_PERMISSIONS[role];
   return Boolean(permissions && permissions.includes(permission));
 }
+
+// Where to land after signing in: admins go to their dashboard,
+// everyone else to the normal home page
+export function getHomePath(user) {
+  return user && hasPermission(user.role, "USER_MANAGE") ? "/admin" : "/home";
+}

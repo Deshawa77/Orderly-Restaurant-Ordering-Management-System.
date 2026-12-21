@@ -13,6 +13,10 @@ export function getErrorMessage(error, action) {
   }
 
   if (status === 400) {
+    // The status route reuses the delete route's wording for this check
+    if (action === "status" && /own account/i.test(serverMessage)) {
+      return "You can't deactivate your own account.";
+    }
     // Specific messages the API sends that are safe to show as they are
     if (/already exists|reset token|must be different|cannot delete/i.test(serverMessage)) {
       return serverMessage.endsWith(".") ? serverMessage : serverMessage + ".";
@@ -26,6 +30,9 @@ export function getErrorMessage(error, action) {
     if (action === "login") {
       return "Please enter a valid email address and password.";
     }
+    if (action === "category") {
+      return "That category wasn't accepted. Please check the name, description and image link.";
+    }
     return "Some of the details weren't accepted. Please check them and try again.";
   }
 
@@ -38,6 +45,23 @@ export function getErrorMessage(error, action) {
     return "You don't have permission to do that.";
   }
   if (status === 404) {
+    if (/user not found/i.test(serverMessage)) return "That user no longer exists.";
+    // A 404 without "User not found" means the route itself is missing:
+    // main's API doesn't have these yet (they're on the backend/api branch)
+    if (action === "status") {
+      return "Activating and deactivating accounts needs the newer API (backend/api branch).";
+    }
+    if (action === "category") {
+      return "Menu categories aren't available on this API yet. They're on the backend/api branch.";
+    }
+    if (action === "category-delete") {
+      return "Deleting categories needs DELETE /api/categories/:id, which the API doesn't have yet.";
+    }
+    if (/order not found/i.test(serverMessage)) return "That order no longer exists.";
+    if (/menu item not found/i.test(serverMessage)) return "That menu item no longer exists.";
+    if (action === "orders" || action === "menu") {
+      return "This part of the API isn't available yet. Turn VITE_USE_SAMPLE_DATA back on to use sample data.";
+    }
     if (action === "admin") return "That user no longer exists.";
     return "That service isn't available right now. Please try again later.";
   }
@@ -50,6 +74,10 @@ export function getErrorMessage(error, action) {
   if (status >= 500 && action === "signup") {
     // Mongo's duplicate key error still ends up as a 500 if two sign ups race
     return "We couldn't create your account. This email may already be registered.";
+  }
+  if (status >= 500 && action === "category") {
+    // The unique index on name turns a duplicate into a 500 for now
+    return "We couldn't save this category. A category with this name may already exist.";
   }
   if (status >= 500) {
     return "Something went wrong on our side. Please try again in a moment.";

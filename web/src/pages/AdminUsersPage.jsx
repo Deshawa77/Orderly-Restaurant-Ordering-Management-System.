@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import AlertMessage from "../components/auth/AlertMessage.jsx";
+import AdminHeader from "../components/admin/AdminHeader.jsx";
 import Avatar from "../components/account/Avatar.jsx";
+import StatusBadge from "../components/account/StatusBadge.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
-import { getUsers, updateUserRole, deleteUser } from "../services/userService.js";
+import {
+  getUsers,
+  updateUserRole,
+  updateUserStatus,
+  deleteUser,
+} from "../services/userService.js";
+import { isUserActive } from "../utils/account.js";
 import { getErrorMessage } from "../utils/errorMessages.js";
 import { ROLES, ROLE_LABELS } from "../utils/permissions.js";
 import { formatDate } from "../utils/format.js";
@@ -11,14 +20,19 @@ import { formatDate } from "../utils/format.js";
 const PAGE_SIZE = 10;
 
 // Admin only (USER_MANAGE): GET /api/users with search, role filter,
-// sorting and paging, plus changing a user's role and deleting a user.
+// sorting and paging, plus changing a user's role, activating or
+// deactivating an account and deleting a user.
 export default function AdminUsersPage() {
   usePageTitle("Manage users");
   const { user: me } = useAuth();
+  const location = useLocation();
+  // "View Customers" on the dashboard links here with ?role=CUSTOMER
+  const [searchParams] = useSearchParams();
+  const roleFromLink = searchParams.get("role");
 
   const [filters, setFilters] = useState({
     search: "",
-    role: "",
+    role: ROLES.includes(roleFromLink) ? roleFromLink : "",
     sort_by: "createdAt",
     sort_order: "desc",
     page: 1,
@@ -31,7 +45,11 @@ export default function AdminUsersPage() {
   // so "loading" can be worked out instead of stored separately.
   const [result, setResult] = useState({ users: [], pagination: null, loadedKey: "" });
   const [loadError, setLoadError] = useState("");
-  const [message, setMessage] = useState({ type: "", text: "" });
+  // The user detail page sends a message here after deleting someone
+  const [message, setMessage] = useState({
+    type: location.state && location.state.message ? "success" : "",
+    text: (location.state && location.state.message) || "",
+  });
   const [busyId, setBusyId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
@@ -89,6 +107,29 @@ export default function AdminUsersPage() {
     setBusyId(null);
   }
 
+  async function handleStatusChange(user) {
+    const makeActive = !isUserActive(user);
+    setBusyId(user._id);
+    setMessage({ type: "", text: "" });
+    try {
+      await updateUserStatus(user._id, makeActive);
+      // The API only sends back a message, so update the row ourselves
+      setResult({
+        ...result,
+        users: result.users.map((u) => (u._id === user._id ? { ...u, is_active: makeActive } : u)),
+      });
+      setMessage({
+        type: "success",
+        text: makeActive
+          ? `${user.name} can use Orderly again.`
+          : `${user.name} was deactivated and signed out everywhere.`,
+      });
+    } catch (error) {
+      setMessage({ type: "error", text: getErrorMessage(error, "status") });
+    }
+    setBusyId(null);
+  }
+
   async function handleDelete(user) {
     setBusyId(user._id);
     setMessage({ type: "", text: "" });
@@ -111,13 +152,10 @@ export default function AdminUsersPage() {
   const pagination = result.pagination;
 
   return (
-    <main className="app-main is-wide">
-      <p className="eyebrow">
-        <span className="eyebrow-dot" /> Admin
-      </p>
-      <h1 className="page-title">Manage users</h1>
+    <>
+      <AdminHeader title="Customers & staff" subtitle="Every Orderly account: customers, staff and admins." />
 
-      <section className="panel">
+      <section className="dash-card">
         <div className="toolbar">
           <form className="search-form" onSubmit={handleSearch} role="search">
             <label className="visually-hidden" htmlFor="user-search">
@@ -185,6 +223,7 @@ export default function AdminUsersPage() {
               <tr>
                 <th scope="col">User</th>
                 <th scope="col">Role</th>
+                <th scope="col">Status</th>
                 <th scope="col">Joined</th>
                 <th scope="col">
                   <span className="visually-hidden">Actions</span>
@@ -202,7 +241,10 @@ export default function AdminUsersPage() {
                         <Avatar user={user} size={36} />
                         <div>
                           <strong>
-                            {user.name} {isMe && <span className="muted small">(you)</span>}
+                            <Link className="user-link" to={"/admin/users/" + user._id}>
+                              {user.name}
+                            </Link>{" "}
+                            {isMe && <span className="muted small">(you)</span>}
                           </strong>
                           <span className="muted small">{user.email}</span>
                         </div>
@@ -226,6 +268,21 @@ export default function AdminUsersPage() {
                           </option>
                         ))}
                       </select>
+                    </td>
+                    <td>
+                      <div className="status-cell">
+                        <StatusBadge active={isUserActive(user)} />
+                        {!isMe && (
+                          <button
+                            type="button"
+                            className="btn-link"
+                            disabled={busy}
+                            onClick={() => handleStatusChange(user)}
+                          >
+                            {isUserActive(user) ? "Deactivate" : "Activate"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="muted">{formatDate(user.createdAt)}</td>
                     <td className="actions-cell">
@@ -284,6 +341,6 @@ export default function AdminUsersPage() {
           </div>
         )}
       </section>
-    </main>
+    </>
   );
 }
