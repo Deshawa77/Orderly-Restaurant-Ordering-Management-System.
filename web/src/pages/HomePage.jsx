@@ -60,8 +60,8 @@ export default function HomePage() {
             Edit profile
           </Link>
           {hasPermission(user.role, "USER_MANAGE") && (
-            <Link className="btn-ghost" to="/admin/users">
-              Manage users
+            <Link className="btn-ghost" to="/admin">
+              Admin dashboard
             </Link>
           )}
         </div>

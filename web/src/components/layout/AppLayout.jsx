@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import { hasPermission, ROLE_LABELS } from "../../utils/permissions.js";
+import { getHomePath, hasPermission, ROLE_LABELS } from "../../utils/permissions.js";
 import Avatar from "../account/Avatar.jsx";
 import logo from "../../assets/logo-mark.svg";
 import "../../styles/app.css";
@@ -18,7 +18,7 @@ export default function AppLayout() {
   return (
     <div className="app-page">
       <header className="app-bar">
-        <NavLink className="brand" to="/home" aria-label="Orderly home">
+        <NavLink className="brand" to={getHomePath(user)} aria-label="Orderly home">
           <img src={logo} alt="" width="34" height="34" />
           <span>Orderly</span>
         </NavLink>
@@ -28,7 +28,7 @@ export default function AppLayout() {
             Home
           </NavLink>
           <NavLink to="/profile">Profile</NavLink>
-          {hasPermission(user.role, "USER_MANAGE") && <NavLink to="/admin/users">Manage users</NavLink>}
+          {hasPermission(user.role, "USER_MANAGE") && <NavLink to="/admin">Admin</NavLink>}
         </nav>
 
         <div className="app-user">
