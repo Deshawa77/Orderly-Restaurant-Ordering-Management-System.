@@ -82,3 +82,32 @@ function escapeRegex(value: string) {
 export async function getCategoryDetails(category_id: string) {
   return await Category.findById(category_id);
 }
+
+
+export async function update_category(
+  category_id: string,
+  updates: {
+    name?: string;
+    description?: string;
+    image?: string;
+    is_active?: boolean;
+  }
+) {
+  const category = await Category.findById(category_id);
+
+  if (!category) {
+    return null;
+  }
+
+  Object.assign(category, updates);
+
+  await category.save();
+
+  return category;
+}
+
+export async function delete_category(category_id: string) {
+  const category = await Category.findByIdAndDelete(category_id);
+
+  return category;
+}

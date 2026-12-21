@@ -21,3 +21,21 @@ export const get_categories_schema = z.object({
 export const user_category_schema = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i),
 });
+
+
+export const update_category_schema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i),
+  name: z.string().trim().min(2).max(50).optional(),
+  description: z.string().trim().max(200).optional(),
+  image: z.string().trim().url().optional(),
+  is_active: z.boolean().optional(),
+}).refine(
+  (data) => {
+    return Object.keys(data).some((key) => key !== "id");
+  },
+  { message: "At least one field must be provided" }
+);
+
+export const delete_category_schema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i),
+});
