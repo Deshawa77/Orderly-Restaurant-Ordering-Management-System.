@@ -26,8 +26,8 @@ export default defineConfig([
     },
   },
   {
-    // Mocha tests (TDD interface) and config files run in Node
-    files: ["test/**/*.js", "*.config.js"],
+    // Mocha tests (TDD interface), scripts and config files run in Node
+    files: ["test/**/*.js", "scripts/**/*.js", "*.config.js"],
     languageOptions: {
       globals: { ...globals.node, ...globals.mocha },
     },
