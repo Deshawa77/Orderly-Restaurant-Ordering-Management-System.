@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { create_category_schema, get_categories_schema, user_category_schema, update_category_schema, delete_category_schema } from "./categories.validation.js";
-import { create_category, getAllCategories, getCategoryDetails, update_category } from "./categories.service.js";
+import { create_category, getAllCategories, getCategoryDetails, update_category, delete_category } from "./categories.service.js";
 import { ValidationError } from "../../errors/ValidationError.js";
 import { CustomNotFoundError } from "../../errors/CustomNotFoundError.js";
 
