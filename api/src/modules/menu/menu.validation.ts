@@ -20,3 +20,26 @@ export const get_menu_schema = z.object({
   sort_by: z.enum(["name", "price", "createdAt"]).default("createdAt"),
   sort_order: z.enum(["asc", "desc"]).default("asc"),
 });
+
+export const get_menu_Item_schema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i),
+});
+
+export const update_menu_schema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i),
+  name: z.string().trim().min(2).max(100).optional(),
+  description: z.string().trim().max(200).optional(),
+  price: z.number().positive("Price must be greater than 0").optional(),
+  category: z.string().regex(/^[a-f\d]{24}$/i, "Invalid category ID").optional(),
+  image: z.string().trim().url().optional(),
+  is_available: z.boolean().optional(),
+}).refine(
+  (data) => {
+    return Object.keys(data).some((key) => key !== "id");
+  },
+  { message: "At least one field must be provided" }
+);
+
+export const delete_menu_schema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i),
+});

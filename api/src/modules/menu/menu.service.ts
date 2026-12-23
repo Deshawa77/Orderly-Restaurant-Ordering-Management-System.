@@ -1,11 +1,11 @@
+
 import { Types } from "mongoose";
 import { Menu } from "../../models/menu.model.js";
 import { Category } from "../../models/categories.model.js";
 import { CustomNotFoundError } from "../../errors/CustomNotFoundError.js";
 import { BadRequestError } from "../../errors/BadRequestError.js";
-import { IMenuItem } from "../../models/menu.model.js";
+import type { IMenuItem } from "../../models/menu.model.js";
 import type { QueryFilter, SortOrder } from "mongoose";
-
 
 interface MenuFilterInput {
   name?: string;
@@ -31,7 +31,9 @@ export async function createMenu(
   }
 
   if (!category.is_active) {
-    throw new BadRequestError("Cannot add menu items to an inactive category");
+    throw new BadRequestError(
+      "Cannot add menu items to an inactive category"
+    );
   }
 
   const menu = new Menu({
@@ -53,7 +55,11 @@ export async function getAllMenu(input: MenuFilterInput) {
   // Filter by name
   if (input.name) {
     const name = escapeRegex(input.name.trim());
-    filter.name = { $regex: name, $options: "i" };
+
+    filter.name = {
+      $regex: name,
+      $options: "i",
+    };
   }
 
   // Filter by category
@@ -73,7 +79,8 @@ export async function getAllMenu(input: MenuFilterInput) {
 
   // Sorting
   const sort_by = input.sort_by ?? "createdAt";
-  const sort_order: SortOrder = input.sort_order === "desc" ? -1 : 1;
+  const sort_order: SortOrder =
+    input.sort_order === "desc" ? -1 : 1;
 
   const sort_options: Record<string, SortOrder> = {
     [sort_by]: sort_order,
@@ -82,6 +89,7 @@ export async function getAllMenu(input: MenuFilterInput) {
   // Retrieve menu items and count matching documents
   const [menu_items, total_menu_items] = await Promise.all([
     Menu.find(filter)
+      .populate("category", "name")
       .sort(sort_options)
       .skip(skip)
       .limit(limit),
@@ -102,4 +110,58 @@ export async function getAllMenu(input: MenuFilterInput) {
 
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function getMenuItemDetails(menu_id: string) {
+  return await Menu.findById(menu_id).populate("category", "name");
+}
+
+export async function update_menu(
+  menu_id: string,
+  updates: {
+    name?: string;
+    description?: string;
+    price?: number;
+    category?: string;
+    image?: string;
+    is_available?: boolean;
+  }
+) {
+  const menu = await Menu.findById(menu_id);
+
+  if (!menu) {
+    return null;
+  }
+
+  // Validate and update category separately
+  if (updates.category) {
+    const category = await Category.findById(updates.category);
+
+    if (!category) {
+      throw new CustomNotFoundError("Category not found");
+    }
+
+    if (!category.is_active) {
+      throw new BadRequestError(
+        "Cannot assign menu item to an inactive category"
+      );
+    }
+
+    menu.category = new Types.ObjectId(updates.category);
+  }
+
+  // Exclude category because it has already been assigned
+  const { category: _category, ...other_updates } = updates;
+
+  Object.assign(menu, other_updates);
+
+  await menu.save();
+
+  return menu;
+}
+
+export async function delete_menu_item(menu_id: string) {
+  const menu = await Menu.findByIdAndDelete(menu_id);
+
+  return menu;
 }

@@ -37,7 +37,7 @@ export async function getCategory(req: Request, res: Response) {
   const result = user_category_schema.safeParse(req.params);
 
   if (!result.success) {
-    throw new ValidationError("Invalid user_id");
+    throw new ValidationError("Invalid category_id");
   }
 
   const details = await getCategoryDetails(result.data.id);
