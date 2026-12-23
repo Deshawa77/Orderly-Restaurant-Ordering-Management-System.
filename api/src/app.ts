@@ -4,6 +4,7 @@ import { error_handler } from "./middleware/errorHandler.js";
 import { auth } from "./modules/auth/auth.routes.js";
 import { users } from "./modules/users/users.routes.js";
 import { categories } from "./modules/categories/categories.routes.js";
+import { menu } from "./modules/menu/menu.routes.js";
 import cookieParser from "cookie-parser";
 
 
@@ -18,6 +19,7 @@ export function buildAPP() {
   app.use("/api/auth", auth);
   app.use("/api/users", users);
   app.use("/api/categories", categories);
+  app.use("/api/menu", menu);
 
   app.get("/", (req: Request, res: Response) => {
     res.send("Hello, world!");
