@@ -5,8 +5,8 @@ import { auth } from "./modules/auth/auth.routes.js";
 import { users } from "./modules/users/users.routes.js";
 import { categories } from "./modules/categories/categories.routes.js";
 import { menu } from "./modules/menu/menu.routes.js";
+import { orders } from "./modules/orders/orders.routes.js";
 import cookieParser from "cookie-parser";
-
 
 
 export function buildAPP() {
@@ -20,6 +20,7 @@ export function buildAPP() {
   app.use("/api/users", users);
   app.use("/api/categories", categories);
   app.use("/api/menu", menu);
+  app.use("/api/orders", orders);
 
   app.get("/", (req: Request, res: Response) => {
     res.send("Hello, world!");
