@@ -1,10 +1,22 @@
-
 import { Schema, model, Types } from "mongoose";
+
+export const ORDER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "PREPARING",
+  "READY",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export type OrderType = "DELIVERY" | "PICKUP";
 
 export interface IOrder {
   _id: Types.ObjectId;
   user: Types.ObjectId;
-
   items: {
     menu_item: Types.ObjectId;
     name: string;
@@ -12,28 +24,15 @@ export interface IOrder {
     quantity: number;
     subtotal: number;
   }[];
-
   total_amount: number;
-
-  order_type: "DELIVERY" | "PICKUP";
-
+  order_type: OrderType;
   delivery_address?: {
     address: string;
     city: string;
     postal_code?: string;
   };
-
-  status:
-    | "PENDING"
-    | "CONFIRMED"
-    | "PREPARING"
-    | "READY"
-    | "OUT_FOR_DELIVERY"
-    | "DELIVERED"
-    | "CANCELLED";
-
+  status: OrderStatus;
   notes?: string;
-
   createdAt: Date;
   updatedAt: Date;
 }
@@ -87,8 +86,8 @@ const delivery_address_schema = new Schema(
     },
     postal_code: {
       type: String,
-      required: false,
       trim: true,
+      required: false,
     },
   },
   { _id: false }
@@ -101,7 +100,6 @@ const orders_schema = new Schema<IOrder>(
       ref: "User",
       required: true,
     },
-
     items: {
       type: [order_item_schema],
       required: true,
@@ -110,41 +108,28 @@ const orders_schema = new Schema<IOrder>(
         message: "An order must contain at least one item",
       },
     },
-
     total_amount: {
       type: Number,
       required: true,
       min: 0,
     },
-
     order_type: {
       type: String,
       enum: ["DELIVERY", "PICKUP"],
       required: true,
     },
-
     delivery_address: {
       type: delivery_address_schema,
       required: function (this: IOrder) {
         return this.order_type === "DELIVERY";
       },
     },
-
     status: {
       type: String,
-      enum: [
-        "PENDING",
-        "CONFIRMED",
-        "PREPARING",
-        "READY",
-        "OUT_FOR_DELIVERY",
-        "DELIVERED",
-        "CANCELLED",
-      ],
+      enum: ORDER_STATUSES,
       default: "PENDING",
       required: true,
     },
-
     notes: {
       type: String,
       trim: true,
