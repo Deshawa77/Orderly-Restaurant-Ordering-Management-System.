@@ -1,4 +1,5 @@
 import { Category, ICategory } from "../../models/categories.model.js";
+import { Menu } from "../../models/menu.model.js";
 import type { QueryFilter, SortOrder } from "mongoose";
 
 interface CategoryFilterInput {
@@ -107,7 +108,12 @@ export async function update_category(
 }
 
 export async function delete_category(category_id: string) {
-  const category = await Category.findByIdAndDelete(category_id);
+  const has_menu = await Menu.find({ category: new Types.ObjectId(category_id) }).lean();
+
+  if (has_menu.length > 0) {
+    const category = await Category.findByIdAndDelete(category_id);
+  }
+
 
   return category;
 }

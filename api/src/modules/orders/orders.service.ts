@@ -309,3 +309,29 @@ export async function update_order_status(
 
   return order;
 }
+
+export async function cancel_order(
+  order_id: string,
+  user_id: string
+) {
+  const order = await Order.findOne({
+    _id: order_id,
+    user: user_id,
+  });
+
+  if (!order) {
+    throw new CustomNotFoundError("Order not found");
+  }
+
+  if (order.status !== "PENDING" && order.status !== "CONFIRMED") {
+    throw new BadRequestError(
+      "This order can no longer be cancelled"
+    );
+  }
+
+  order.status = "CANCELLED";
+
+  await order.save();
+
+  return order;
+}
