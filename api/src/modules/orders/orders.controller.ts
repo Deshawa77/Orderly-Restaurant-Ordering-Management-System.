@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { create_order_schema, get_order_schema, get_orders_schema, update_order_status_schema} from "./orders.validation.js";
-import { create_order, get_orders, get_user_order, update_order_status } from "./orders.service.js";
+import { create_order, get_orders, get_user_order, update_order_status, cancel_order } from "./orders.service.js";
 import { ValidationError } from "../../errors/ValidationError.js";
 import { CustomNotFoundError } from "../../errors/CustomNotFoundError.js";
 
@@ -98,6 +98,22 @@ export async function updateOrderStatus(
 
   res.status(200).json({
     message: "Order status updated successfully",
+    order,
+  });
+}
+
+export async function cancelUserOrder(req: Request, res: Response) {
+  const results = get_order_schema.safeParse(req.params);
+
+  if (!results.success) {
+    throw new ValidationError("Invalid order ID");
+  }
+
+  const user_id = res.locals.user_id;
+  const order = await cancel_order(results.data.id, user_id);
+
+  res.status(200).json({
+    message: "Order cancelled successfully",
     order,
   });
 }

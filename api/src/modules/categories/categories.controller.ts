@@ -88,6 +88,8 @@ export async function deleteCategory(req: Request, res: Response) {
   }
 
   res.status(200).json({
-    message: "Category deleted successfully",
-  });
+      message: category.is_active
+        ? "Category deleted successfully"
+        : "Category deactivated because it contains menu items",
+    });
 }
