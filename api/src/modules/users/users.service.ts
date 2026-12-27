@@ -123,3 +123,25 @@ export async function deleteUserData(user_id: string) {
 
   return deleted_user;
 }
+
+export async function updateUserStatus(user_id: string, status: boolean) {
+  const updated_user = await User.findByIdAndUpdate(
+    user_id,
+    { is_active: status },
+    {
+      new: true,
+      runValidators: true,
+    }
+  ).select("-password");
+
+  if (!updated_user) return null;
+
+  if (!status) {
+    await RefreshToken.updateMany(
+      { user_id, revoked_at: null },
+      { $set: { revoked_at: new Date() } }
+    );
+  }
+
+  return updated_user;
+}

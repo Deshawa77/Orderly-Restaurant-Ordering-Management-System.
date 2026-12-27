@@ -2,7 +2,7 @@ import { OAuth2Client, CodeChallengeMethod } from "google-auth-library";
 import type { Request, Response } from "express";
 import { createHash, randomBytes, timingSafeEqual, } from "node:crypto";
 import { env } from "../../config/env.js";
-import { OAuthTransaction } from "./oauthTransaction.model.js";
+import { OAuthTransaction } from "../../models/oauthTransaction.model.js";
 import { BadRequestError } from "../../errors/BadRequestError.js";
 import { findOrCreateGoogleUser, createRefreshToken, ACCESS_TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY } from "./auth.service.js";
 import { makeJWT } from "../../middleware/authenticate.js";

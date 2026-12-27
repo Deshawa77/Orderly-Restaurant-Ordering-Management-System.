@@ -1,5 +1,4 @@
-
-import { User } from "../../models/auth.model.js";
+import { User } from "../../models/users.model.js";
 import { RefreshToken } from "../../models/refreshToken.model.js";
 import { PasswordResetToken } from "../../models/passwordResetToken.model.js";
 import type { Types } from "mongoose";
@@ -84,7 +83,9 @@ export async function storePasswordResetToken(
   const password_reset_token = new PasswordResetToken({
     _id: hashed_token,
     user_id,
-    expires_at: new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY),
+    expires_at: new Date(
+      Date.now() + PASSWORD_RESET_TOKEN_EXPIRY * 1000
+    ),
   });
 
   await password_reset_token.save();

@@ -26,3 +26,7 @@ export const get_users_schema = z.object({
   sort_by: z.enum(["name", "email", "createdAt"]).default("createdAt"),
   sort_order: z.enum(["asc", "desc"]).default("asc"),
 });
+
+export const change_users_status = z.object({
+  is_active: z.boolean(),
+});

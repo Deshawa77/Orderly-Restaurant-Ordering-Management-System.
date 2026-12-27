@@ -8,5 +8,6 @@ export type Permission =
   | "ORDER_VIEW_ALL"
   | "ORDER_UPDATE_STATUS"
   | "ORDER_MANAGE_INCOMING"
+  | "ORDER_CANCEL_OWN"
   | "USER_MANAGE"
   | "NOTIFICATION_VIEW_OWN";
