@@ -1,4 +1,4 @@
-import express, { urlencoded } from "express";
+import express from "express";
 import type { Request, Response } from "express";
 import { error_handler } from "./middleware/errorHandler.js";
 import { auth } from "./modules/auth/auth.routes.js";
@@ -7,14 +7,28 @@ import { categories } from "./modules/categories/categories.routes.js";
 import { menu } from "./modules/menu/menu.routes.js";
 import { orders } from "./modules/orders/orders.routes.js";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 
 
 export function buildAPP() {
   const app = express();
 
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      strictTransportSecurity: false,
+      referrerPolicy: {
+        policy: "strict-origin-when-cross-origin",
+      },
+      xFrameOptions: {
+        action: "sameorigin",
+      },
+    })
+  );
+
   app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
-  app.use(urlencoded);
 
   app.use("/api/auth", auth);
   app.use("/api/users", users);

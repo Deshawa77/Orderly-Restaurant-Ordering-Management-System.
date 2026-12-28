@@ -22,12 +22,12 @@ auth.post("/refresh", refresh);
 
 auth.post("/logout", logout);
 
-auth.post("forgot-password", forgot_password);
+auth.post("/forgot-password", forgot_password);
 
-auth.post("reset-password", reset_password);
+auth.post("/reset-password", reset_password);
 
-auth.post("change-password", authenticate, change_password);
+auth.post("/change-password", authenticate, change_password);
 
 auth.get("/google", getGoogleAuth);
 
-auth.get("google/callback", googleCallback);
+auth.get("/google/callback", googleCallback);
