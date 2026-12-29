@@ -72,11 +72,7 @@ export async function get_cart(user_id: string) {
   };
 }
 
-export async function add_to_cart(
-  user_id: string,
-  menu_item_id: string,
-  quantity: number
-) {
+export async function add_to_cart( user_id: string, menu_item_id: string, quantity: number) {
   const user = await User.findById(user_id);
 
   if (!user) {
@@ -139,6 +135,55 @@ export async function add_to_cart(
       quantity,
     });
   }
+
+  await cart.save();
+
+  return cart;
+}
+
+export async function update_cart_item(user_id: string, menu_item_id: string, quantity: number) {
+
+  const user = await User.findById(user_id);
+
+  if (!user) {
+    throw new CustomNotFoundError("User not found");
+  }
+
+  if (!user.is_active) {
+    throw new BadRequestError("Your account is inactive");
+  }
+
+  const menu_item = await Menu.findById(menu_item_id).populate<{
+    category: { is_active: boolean } | null;
+  }>("category", "is_active");
+
+  if (!menu_item) {
+    throw new CustomNotFoundError("Menu item not found");
+  }
+
+  if (!menu_item.is_available) {
+    throw new BadRequestError("This menu item is currently unavailable");
+  }
+
+  if (!menu_item.category || !menu_item.category.is_active) {
+    throw new BadRequestError("This menu item's category is unavailable");
+  }
+
+  const cart = await Cart.findOne({ user: user_id });
+
+  if (!cart) {
+    throw new CustomNotFoundError("Cart not found");
+  }
+
+  const existing_item = cart.items.find(
+    (item) => item.menu_item.toString() === menu_item_id
+  );
+
+  if (!existing_item) {
+    throw new CustomNotFoundError("Item not found in cart");
+  }
+
+  existing_item.quantity = quantity;
 
   await cart.save();
 
