@@ -233,3 +233,27 @@ export async function remove_cart_item(user_id: string, menu_item_id: string) {
 
   return cart;
 }
+
+export async function clear_cart(user_id: string) {
+  const user = await User.findById(user_id);
+
+  if (!user) {
+    throw new CustomNotFoundError("User not found");
+  }
+
+  if (!user.is_active) {
+    throw new BadRequestError("Your account is inactive");
+  }
+
+  const cart = await Cart.findOne({ user: user_id });
+
+  if (!cart) {
+    throw new CustomNotFoundError("Cart not found");
+  }
+
+  cart.items = [];
+
+  await cart.save();
+
+  return cart;
+}
