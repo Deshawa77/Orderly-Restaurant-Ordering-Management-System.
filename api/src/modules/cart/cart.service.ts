@@ -189,3 +189,47 @@ export async function update_cart_item(user_id: string, menu_item_id: string, qu
 
   return cart;
 }
+
+export async function remove_cart_item(user_id: string, menu_item_id: string) {
+  const user = await User.findById(user_id);
+
+  if (!user) {
+    throw new CustomNotFoundError("User not found");
+  }
+
+  if (!user.is_active) {
+    throw new BadRequestError("Your account is inactive");
+  }
+
+  const menu_item = await Menu.findById(menu_item_id).populate<{
+    category: { is_active: boolean } | null;
+  }>("category", "is_active");
+
+  if (!menu_item) {
+    throw new CustomNotFoundError("Menu item not found");
+  }
+
+  if (!menu_item.is_available) {
+    throw new BadRequestError("This menu item is currently unavailable");
+  }
+
+  if (!menu_item.category || !menu_item.category.is_active) {
+    throw new BadRequestError("This menu item's category is unavailable");
+  }
+
+  const cart = await Cart.findOneAndUpdate(
+    { user: user_id },
+    {
+      $pull: {
+        items: { menu_item: new Types.ObjectId(menu_item_id) },
+      },
+    },
+    { new: true }
+  );
+
+  if (!cart) {
+    throw new CustomNotFoundError("Cart not found");
+  }
+
+  return cart;
+}
