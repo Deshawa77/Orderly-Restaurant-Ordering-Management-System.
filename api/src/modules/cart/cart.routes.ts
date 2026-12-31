@@ -5,12 +5,12 @@ import { getCart, addToCart, updateCartItem, removeCartItem, clearCart } from ".
 
 export const cart = Router()
 
-cart.get("/api/cart", authenticate, authorize("CART_MANAGE"), getCart);
+cart.get("/", authenticate, authorize("CART_MANAGE"), getCart);
 
-cart.post("/api/cart/items", authenticate, authorize("CART_MANAGE"), addToCart)
+cart.post("/items", authenticate, authorize("CART_MANAGE"), addToCart)
 
-cart.patch("/api/cart/items/:menu_item_id", authenticate, authorize("CART_MANAGE"), updateCartItem);
+cart.patch("/items/:menu_item_id", authenticate, authorize("CART_MANAGE"), updateCartItem);
 
-cart.delete("/api/cart/items/:menu_item_id", authenticate, authorize("CART_MANAGE"), removeCartItem);
+cart.delete("/items/:menu_item_id", authenticate, authorize("CART_MANAGE"), removeCartItem);
 
-cart.delete("/api/cart", authenticate, authorize("CART_MANAGE"), clearCart);
+cart.delete("/", authenticate, authorize("CART_MANAGE"), clearCart);

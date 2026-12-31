@@ -35,8 +35,8 @@ export async function updateCartItem(req: Request, res: Response) {
   const user_id = res.locals.user_id;
 
   const results = add_to_cart_schema.safeParse({
-    menu_item_id: req.params,
-    quantity: req.body,
+    menu_item_id: req.params.menu_item_id,
+    quantity: req.body?.quantity,
   });
 
   if (!results.success) {
