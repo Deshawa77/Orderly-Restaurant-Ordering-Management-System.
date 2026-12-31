@@ -49,7 +49,7 @@ const user_schema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF"],
+      enum: ["CUSTOMER", "ADMIN", "KITCHEN_STAFF", "STAFF", "RIDER"],
       default: "CUSTOMER",
     },
     is_active: {

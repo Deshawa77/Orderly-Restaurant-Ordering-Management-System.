@@ -7,6 +7,8 @@ import { categories } from "./modules/categories/categories.routes.js";
 import { menu } from "./modules/menu/menu.routes.js";
 import { orders } from "./modules/orders/orders.routes.js";
 import { cart } from "./modules/cart/cart.routes.js";
+import { notification } from "./modules/notifications/notifications.routes.js";
+import { delivery } from "./modules/delivery/delivery.routes.js";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 
@@ -37,6 +39,8 @@ export function buildAPP() {
   app.use("/api/menu", menu);
   app.use("/api/orders", orders);
   app.use("/api/cart", cart);
+  app.use("/api/notification", notification);
+  app.use("/api/delivery", delivery);
 
   app.get("/", (req: Request, res: Response) => {
     res.send("Hello, world!");

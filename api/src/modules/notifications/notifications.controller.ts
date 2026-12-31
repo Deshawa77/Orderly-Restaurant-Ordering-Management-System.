@@ -24,7 +24,7 @@ export async function getNotifications(req: Request, res: Response) {
 export async function getNotificationById(req: Request, res: Response) {
   const user_id = res.locals.user_id;
 
-  const results = notification_id_schema.safeParse(req.query);
+  const results = notification_id_schema.safeParse(req.params);
 
   if (!results.success) {
     throw new ValidationError("Invalid notifications data");
@@ -43,7 +43,7 @@ export async function getNotificationById(req: Request, res: Response) {
 export async function markNotificationAsRead(req: Request, res: Response) {
   const user_id = res.locals.user_id;
 
-  const results = notification_id_schema.safeParse(req.query);
+  const results = notification_id_schema.safeParse(req.params);
 
   if (!results.success) {
     throw new ValidationError("Invalid notifications data");
