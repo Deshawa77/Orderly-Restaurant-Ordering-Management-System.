@@ -2,6 +2,7 @@ import { Notification, NotificationType } from "../../models/notifications.model
 import type { GetNotificationsInput } from "./notifications.validation.js";
 import { CustomNotFoundError } from "../../errors/CustomNotFoundError.js";
 import { no } from "zod/v4/locales";
+import { notification } from "./notifications.routes.js";
 
 export async function create_notification(
   user_id: string,
@@ -109,4 +110,30 @@ export async function mark_notification_as_read(user_id: string, notification_id
   }
 
   return notification;
+}
+
+export async function mark_all_notifications_as_read(user_id: string) {
+  const result = await Notification.updateMany(
+    {
+      user: user_id,
+      is_read: false,
+    },
+    {
+      $set: {
+        is_read: true,
+        read_at: new Date(),
+      },
+    }
+  );
+
+  return result;
+}
+
+export async function get_unread_notification_count(user_id: string) {
+  const unreadCount = await Notification.countDocuments({
+    user: user_id,
+    is_read: false,
+  });
+
+  return unreadCount;
 }
