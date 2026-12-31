@@ -7,6 +7,7 @@ export const role_permissions: Record<UserRole, Permission[]> = {
     "CART_MANAGE",
     "ORDER_CREATE",
     "ORDER_VIEW_OWN",
+    "ORDER_CANCEL_OWN",
     "DELIVERY_CREATE",
     "DELIVERY_VIEW_OWN",
     "NOTIFICATION_VIEW_OWN",
