@@ -108,7 +108,7 @@ export async function deleteUser(req: Request, res: Response) {
     throw new ValidationError("Invalid user ID or role");
   }
 
-  const user_id = result.data;
+  const { user_id } = result.data;
 
   if (typeof user_id !== "string") {
       throw new BadRequestError("Invalid user ID");
