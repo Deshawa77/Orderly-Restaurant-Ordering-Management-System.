@@ -10,21 +10,15 @@
 // the one MongoDB command that promotes it. After that, admins can change
 // anyone's role from the Users page.
 
-import { fileURLToPath } from "node:url";
+import { callApi, getApiUrl, loadEnv, showError } from "./api.js";
 import { validateEmail, validateName, validatePassword } from "../src/utils/validation.js";
 
-const envPath = fileURLToPath(new URL("../.env", import.meta.url));
-try {
-  process.loadEnvFile(envPath);
-} catch {
-  console.error("web/.env was not found. Copy web/.env.example to web/.env and fill in the ADMIN_ values.");
-  process.exit(1);
-}
+loadEnv();
 
 const name = (process.env.ADMIN_NAME || "").trim();
 const email = (process.env.ADMIN_EMAIL || "").trim();
 const password = process.env.ADMIN_PASSWORD || "";
-const apiUrl = (process.env.API_PROXY_TARGET || "http://localhost:5050") + "/api";
+const apiUrl = getApiUrl();
 const webUrl = "http://localhost:" + (process.env.WEB_PORT || "5173");
 
 // Same rules as the sign up form, so the API won't reject the details
@@ -34,28 +28,6 @@ if (problems.length > 0) {
   console.error("Please fix the ADMIN_ values in web/.env:");
   problems.forEach((problem) => console.error("  - " + problem));
   process.exit(1);
-}
-
-// Small fetch wrapper: returns the status, the JSON body and the
-// refresh_token cookie (needed to log out again at the end)
-async function callApi(path, options = {}) {
-  const headers = { ...options.headers };
-  if (options.body) headers["Content-Type"] = "application/json";
-  if (options.token) headers.Authorization = "Bearer " + options.token;
-  if (options.cookie) headers.Cookie = options.cookie;
-
-  const response = await fetch(apiUrl + path, {
-    method: options.method || "GET",
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const text = await response.text();
-  const setCookie = response.headers.get("set-cookie") || "";
-  return {
-    status: response.status,
-    data: text ? JSON.parse(text) : {},
-    cookie: setCookie.split(";")[0],
-  };
 }
 
 async function main() {
@@ -116,13 +88,4 @@ async function main() {
   console.log("\nThen run npm run create-admin again to check.");
 }
 
-main().catch((error) => {
-  if (error.cause && error.cause.code === "ECONNREFUSED") {
-    console.error("Can't reach the API at " + apiUrl + ". Start it first (PORT=5050 in api/.env).");
-  } else {
-    console.error(error.message);
-  }
-  // exitCode instead of process.exit(), which can crash Node on Windows
-  // while fetch connections are still closing
-  process.exitCode = 1;
-});
+main().catch(showError);
