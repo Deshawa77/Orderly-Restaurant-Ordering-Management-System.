@@ -1,47 +1,45 @@
-// What an admin can do, one entry per area of rolePermissions.ts.
-// source: "api"    - works with the real API now
-//         "sample" - the page works, but on sample data until the API has
-//                    these endpoints (see src/config.js)
-//         "none"   - nothing to show yet
+// What an admin can do, one entry per area of rolePermissions.ts
 export const ADMIN_FEATURES = [
+  {
+    title: "Orders",
+    permissions: ["ORDER_VIEW_ALL", "ORDER_UPDATE_STATUS"],
+    description: "See every order and move it from new to finished.",
+    path: "/admin/orders",
+    endpoints: "/api/orders",
+  },
+  {
+    title: "Deliveries",
+    permissions: ["DELIVERY_VIEW_ALL", "DELIVERY_ASSIGN"],
+    description: "Follow riders on the live map and assign new deliveries.",
+    path: "/admin/deliveries",
+    endpoints: "/api/delivery, /api/socket.io",
+  },
+  {
+    title: "Menu",
+    permissions: ["MENU_VIEW", "MENU_MANAGE"],
+    description: "Add and edit dishes, prices and availability.",
+    path: "/admin/menu",
+    endpoints: "/api/menu",
+  },
+  {
+    title: "Categories",
+    permissions: ["CATEGORY_MANAGE"],
+    description: "Group the dishes on the menu.",
+    path: "/admin/categories",
+    endpoints: "/api/categories",
+  },
   {
     title: "Users",
     permissions: ["USER_MANAGE"],
-    description: "Find accounts, change roles, deactivate or delete users.",
+    description: "Find accounts, change roles (including riders), or deactivate them.",
     path: "/admin/users",
-    source: "api",
     endpoints: "/api/users",
-  },
-  {
-    title: "Menu categories",
-    permissions: ["CATEGORY_MANAGE"],
-    description: "Create, browse and delete menu categories.",
-    path: "/admin/categories",
-    source: "api",
-    endpoints: "/api/categories (backend/api branch)",
-  },
-  {
-    title: "Menu items",
-    permissions: ["MENU_VIEW", "MENU_MANAGE"],
-    description: "Add dishes, prices and availability.",
-    path: "/admin/menu",
-    source: "sample",
-    endpoints: "/api/menu-items",
-  },
-  {
-    title: "Orders",
-    permissions: ["ORDER_VIEW_ALL", "ORDER_UPDATE_STATUS", "ORDER_MANAGE_INCOMING"],
-    description: "See every order, accept new ones and update their status.",
-    path: "/admin/orders",
-    source: "sample",
-    endpoints: "/api/orders, /api/orders/summary, /api/orders/sales",
   },
   {
     title: "Notifications",
     permissions: ["NOTIFICATION_VIEW_OWN"],
-    description: "Alerts about new orders and account changes.",
-    path: null,
-    source: "none",
-    endpoints: "not designed yet",
+    description: "Messages about orders.",
+    path: "/notifications",
+    endpoints: "/api/notification",
   },
 ];
