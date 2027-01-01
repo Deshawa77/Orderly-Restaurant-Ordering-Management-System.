@@ -1,10 +1,10 @@
 import { ApiError } from "./ApiError.js";
 import { getAccessToken, saveAccessToken } from "../utils/storage.js";
+import { API_BASE_URL } from "../config.js";
 
 // "/api" goes through the Vite proxy in development and Nginx in Docker.
 // Being on the same origin also means the browser sends the API's httpOnly
 // refresh_token cookie to /api/auth/* without any extra work.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 // AuthContext registers a function here so we can log the user out when
 // their session can't be saved (e.g. revoked, or 24h of inactivity).

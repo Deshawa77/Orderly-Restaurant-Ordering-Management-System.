@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { AlertIcon } from "../auth/Icons.jsx";
 
-// "Are you sure?" box used by every Delete button on the admin pages.
+// "Are you sure?" box used before deleting something or cancelling an order.
 // It uses the browser's <dialog> element: showModal() keeps keyboard focus
 // inside the box, and Escape closes it.
-export default function ConfirmDialog({ open, title, message, confirmLabel = "Delete", busy, error, onConfirm, onCancel }) {
+export default function ConfirmDialog({ open, title, message, confirmLabel = "Delete", busyLabel = "Deleting…", cancelLabel = "Cancel", busy, error, onConfirm, onCancel }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -44,10 +44,10 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = "De
       )}
       <div className="confirm-actions">
         <button type="button" className="btn-small" onClick={onCancel} disabled={busy} autoFocus>
-          Cancel
+          {cancelLabel}
         </button>
         <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
-          {busy ? "Deleting…" : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </dialog>

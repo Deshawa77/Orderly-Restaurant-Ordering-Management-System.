@@ -15,10 +15,11 @@ suite("Admin landing page", function () {
     assert.equal(getHomePath({ role: "ADMIN" }), "/admin");
   });
 
-  test("customers and staff land on the home page", function () {
+  test("every role starts on the page it works with", function () {
     assert.equal(getHomePath({ role: "CUSTOMER" }), "/home");
-    assert.equal(getHomePath({ role: "STAFF" }), "/home");
-    assert.equal(getHomePath({ role: "KITCHEN_STAFF" }), "/home");
+    assert.equal(getHomePath({ role: "STAFF" }), "/kitchen");
+    assert.equal(getHomePath({ role: "KITCHEN_STAFF" }), "/kitchen");
+    assert.equal(getHomePath({ role: "RIDER" }), "/rider");
   });
 
   test("a user without a role (basic login response) lands on home", function () {
@@ -36,10 +37,11 @@ suite("Admin features list", function () {
     });
   });
 
-  test("users and categories use the API, orders and menu use sample data", function () {
-    const bySource = (source) => ADMIN_FEATURES.filter((feature) => feature.source === source).map((f) => f.path);
-    assert.deepEqual(bySource("api"), ["/admin/users", "/admin/categories"]);
-    assert.deepEqual(bySource("sample"), ["/admin/menu", "/admin/orders"]);
+  test("customers can order, riders can deliver, and neither can manage", function () {
+    assert.isTrue(hasPermission("CUSTOMER", "ORDER_CREATE"));
+    assert.isTrue(hasPermission("RIDER", "DELIVERY_UPDATE_OWN"));
+    assert.isFalse(hasPermission("RIDER", "ORDER_VIEW_ALL"));
+    assert.isFalse(hasPermission("CUSTOMER", "DELIVERY_ASSIGN"));
   });
 
   test("only admins can manage categories", function () {
@@ -94,9 +96,9 @@ suite("Admin helpers", function () {
 });
 
 suite("Admin error messages", function () {
-  test("a missing status route explains the newer API is needed", function () {
+  test("a missing route is explained without technical words", function () {
     const message = getErrorMessage(new ApiError("Route not found", 404), "status");
-    assert.include(message, "backend/api");
+    assert.include(message, "available right now");
   });
 
   test("a 404 that says User not found is about the user", function () {

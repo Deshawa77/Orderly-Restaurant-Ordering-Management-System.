@@ -5,34 +5,23 @@ import SubmitButton from "../components/auth/SubmitButton.jsx";
 import StatusBadge from "../components/account/StatusBadge.jsx";
 import AdminHeader from "../components/admin/AdminHeader.jsx";
 import ConfirmDialog from "../components/admin/ConfirmDialog.jsx";
-import { TrashIcon } from "../components/admin/AdminIcons.jsx";
+import { EditIcon, TrashIcon } from "../components/admin/AdminIcons.jsx";
 import { useConfirmDelete } from "../hooks/useConfirmDelete.js";
 import { useAuthForm } from "../hooks/useAuthForm.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
-import { getCategories, createCategory, deleteCategory } from "../services/categoryService.js";
+import { getCategories, createCategory, deleteCategory, updateCategory } from "../services/categoryService.js";
 import { getErrorMessage } from "../utils/errorMessages.js";
 import { validateCategory, LIMITS } from "../utils/validation.js";
 import { formatDate } from "../utils/format.js";
 
 const PAGE_SIZE = 10;
-const EMPTY_FORM = { name: "", description: "", image: "" };
 
-// POST /api/categories (CATEGORY_MANAGE). The API has no edit or delete
-// for categories yet, so the page can only add them.
-function CreateCategoryForm({ onSubmit, onCreated }) {
-  // Changing `formKey` remounts the form, which clears it after saving
-  const [formKey, setFormKey] = useState(0);
-
-  function handleCreated(category) {
-    setFormKey(formKey + 1);
-    onCreated(category);
-  }
-
-  return <CategoryFields key={formKey} onSubmit={onSubmit} onCreated={handleCreated} />;
-}
-
-function CategoryFields({ onSubmit, onCreated }) {
-  const { values, errors, handleChange, handleBlur, validateAll } = useAuthForm(EMPTY_FORM, validateCategory);
+// Adds a new category, or edits `category` when one is given
+function CategoryForm({ category, onSubmit, onSaved, onCancel }) {
+  const { values, errors, handleChange, handleBlur, validateAll } = useAuthForm(
+    { name: category?.name || "", description: category?.description || "", image: category?.image || "" },
+    validateCategory
+  );
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState("");
 
@@ -43,14 +32,13 @@ function CategoryFields({ onSubmit, onCreated }) {
     if (!validateAll()) return;
 
     // Optional fields are left out when blank (an empty string isn't a URL)
-    const category = { name: values.name.trim() };
-    if (values.description.trim()) category.description = values.description.trim();
-    if (values.image.trim()) category.image = values.image.trim();
+    const details = { name: values.name.trim() };
+    if (values.description.trim() || category) details.description = values.description.trim();
+    if (values.image.trim()) details.image = values.image.trim();
 
     setLoading(true);
     try {
-      const created = await createCategory(category);
-      onCreated(created);
+      onSaved(category ? await updateCategory(category._id, details) : await createCategory(details));
     } catch (error) {
       setServerError(getErrorMessage(error, "category"));
       setLoading(false);
@@ -106,8 +94,13 @@ function CategoryFields({ onSubmit, onCreated }) {
         disabled={loading}
       />
       <SubmitButton loading={loading} loadingText="Saving">
-        Add category
+        {category ? "Save changes" : "Add category"}
       </SubmitButton>
+      {category && (
+        <button type="button" className="btn-link" onClick={onCancel} disabled={loading}>
+          Cancel editing
+        </button>
+      )}
     </form>
   );
 }
@@ -129,6 +122,10 @@ export default function AdminCategoriesPage() {
   const [result, setResult] = useState({ categories: [], pagination: null, loadedKey: "" });
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [formKey, setFormKey] = useState(0); // a new key clears the form
 
   const requestKey = JSON.stringify(filters) + reloadCount;
   const loading = result.loadedKey !== requestKey;
@@ -160,21 +157,45 @@ export default function AdminCategoriesPage() {
     changeFilter("name", searchText.trim());
   }
 
-  function handleCreated(category) {
-    setMessage(`"${category.name}" was added.`);
+  function openForm(category) {
+    setEditing(category);
+    setFormKey(formKey + 1);
+    setActionError("");
+  }
+
+  function handleSaved(category) {
+    setMessage(`"${category.name}" was ${editing ? "updated" : "added"}.`);
+    openForm(null);
+    if (editing) {
+      setReloadCount(reloadCount + 1);
+      return;
+    }
     // Show the new category at the top of the list
     setFilters({ ...filters, name: "", is_active: "", sort_by: "createdAt", sort_order: "desc", page: 1 });
     setSearchText("");
     setReloadCount(reloadCount + 1);
   }
 
-  // DELETE /api/categories/:id - not in the API yet, so this shows the
-  // "needs the API" message until the backend adds it
+  async function toggleActive(category) {
+    setBusyId(category._id);
+    setActionError("");
+    setMessage("");
+    try {
+      await updateCategory(category._id, { is_active: category.is_active === false });
+      setReloadCount((count) => count + 1);
+    } catch (error) {
+      setActionError(getErrorMessage(error, "category"));
+    }
+    setBusyId(null);
+  }
+
+  // The API deletes empty categories and deactivates ones that have dishes.
+  // Its message says which of the two happened.
   const remove = useConfirmDelete(async (category) => {
-    await deleteCategory(category._id);
-    setMessage(`"${category.name}" was deleted.`);
+    setMessage((await deleteCategory(category._id)) + ".");
+    if (editing?._id === category._id) openForm(null);
     setReloadCount((count) => count + 1);
-  }, "category-delete");
+  }, "category");
 
   const pagination = result.pagination;
 
@@ -185,10 +206,16 @@ export default function AdminCategoriesPage() {
       <div className="admin-columns is-form-first">
         <section className="dash-card" aria-labelledby="new-category-heading">
           <h2 id="new-category-heading" className="panel-title">
-            New category
+            {editing ? "Edit category" : "New category"}
           </h2>
           <AlertMessage type="success">{message}</AlertMessage>
-          <CreateCategoryForm onSubmit={() => setMessage("")} onCreated={handleCreated} />
+          <CategoryForm
+            key={formKey}
+            category={editing}
+            onSubmit={() => setMessage("")}
+            onSaved={handleSaved}
+            onCancel={() => openForm(null)}
+          />
         </section>
 
         <section className="dash-card" aria-labelledby="categories-heading">
@@ -245,7 +272,7 @@ export default function AdminCategoriesPage() {
             </label>
           </div>
 
-          <AlertMessage>{loadError}</AlertMessage>
+          <AlertMessage>{loadError || actionError}</AlertMessage>
 
           <ul className="category-list" aria-busy={loading}>
             {result.categories.map((category) => (
@@ -263,6 +290,23 @@ export default function AdminCategoriesPage() {
                   <span className="muted small">Added {formatDate(category.createdAt)}</span>
                 </div>
                 <StatusBadge active={category.is_active !== false} />
+                <button
+                  type="button"
+                  className="btn-link"
+                  disabled={busyId !== null}
+                  onClick={() => toggleActive(category)}
+                >
+                  {category.is_active !== false ? "Hide" : "Show"}
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={"Edit category " + category.name}
+                  title="Edit category"
+                  onClick={() => openForm(category)}
+                >
+                  <EditIcon size={17} />
+                </button>
                 <button
                   type="button"
                   className="icon-button is-danger"
@@ -313,7 +357,10 @@ export default function AdminCategoriesPage() {
       <ConfirmDialog
         open={remove.open}
         title="Delete this category?"
-        message={remove.target && `"${remove.target.name}" will be deleted. Dishes in it will need a new category.`}
+        message={
+          remove.target &&
+          `"${remove.target.name}" will be deleted. If it still has dishes, it is hidden from the menu instead.`
+        }
         busy={remove.busy}
         error={remove.error}
         onConfirm={remove.confirm}

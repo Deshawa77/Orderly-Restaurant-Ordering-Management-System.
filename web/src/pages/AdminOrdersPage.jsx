@@ -1,282 +1,136 @@
-import { useEffect, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { Fragment, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import AlertMessage from "../components/auth/AlertMessage.jsx";
-import FormField from "../components/auth/FormField.jsx";
-import SubmitButton from "../components/auth/SubmitButton.jsx";
+import Pager from "../components/common/Pager.jsx";
 import AdminHeader from "../components/admin/AdminHeader.jsx";
 import ConfirmDialog from "../components/admin/ConfirmDialog.jsx";
-import { PlusIcon, TrashIcon } from "../components/admin/AdminIcons.jsx";
-import { useAuthForm } from "../hooks/useAuthForm.js";
+import OrderStatusBadge from "../components/admin/OrderStatusBadge.jsx";
+import OrderSummary from "../components/shop/OrderSummary.jsx";
+import { ChevronDownIcon } from "../components/admin/AdminIcons.jsx";
 import { useConfirmDelete } from "../hooks/useConfirmDelete.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
-import { createOrder, deleteOrder, getOrders, updateOrderStatus } from "../services/orderService.js";
-import { getMenuItems } from "../services/menuService.js";
+import { useResource } from "../hooks/useResource.js";
+import { getOrders, updateOrderStatus } from "../services/orderService.js";
 import { getErrorMessage } from "../utils/errorMessages.js";
-import { validateOrder } from "../utils/validation.js";
 import { formatMoney, formatTimeAgo } from "../utils/format.js";
-import { ORDER_STATUSES, ORDER_STATUS_LABELS, getOrderTotal } from "../utils/orders.js";
+import {
+  ORDER_STATUSES,
+  ORDER_STATUS_LABELS,
+  canCancel,
+  countItems,
+  getNextStatuses,
+  getOrderCode,
+  getStatusLabel,
+} from "../utils/orders.js";
 
-const PAGE_SIZE = 10;
+const START_FILTERS = {
+  status: "",
+  start_date: "",
+  end_date: "",
+  search: "",
+  sort: "createdAt:desc",
+  page: 1,
+};
 
-// "Add New Order" from the dashboard opens this form (/admin/orders?new=1)
-function NewOrderForm({ onCreated, onClose }) {
-  const [menu, setMenu] = useState([]);
-  const [lines, setLines] = useState([]);
-  const [dishId, setDishId] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [serverError, setServerError] = useState("");
-  const { values, errors, handleChange, handleBlur, validateAll } = useAuthForm({ customerName: "" }, (formValues) =>
-    validateOrder({ ...formValues, lines })
-  );
+// The button text for each step ("Confirm" instead of "Confirmed")
+const STEP_LABELS = {
+  CONFIRMED: "Confirm",
+  PREPARING: "Start cooking",
+  READY: "Mark ready",
+  OUT_FOR_DELIVERY: "Send out",
+};
 
-  useEffect(() => {
-    let ignore = false;
-    getMenuItems({ limit: 100 })
-      .then((data) => {
-        if (ignore) return;
-        const available = data.menu_items.filter((item) => item.is_available);
-        setMenu(available);
-        if (available.length > 0) setDishId(available[0]._id);
-      })
-      .catch((error) => {
-        if (!ignore) setServerError(getErrorMessage(error, "menu"));
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  function addLine() {
-    const dish = menu.find((item) => item._id === dishId);
-    if (!dish) return;
-    const count = Math.min(20, Math.max(1, Number(quantity) || 1));
-    const existing = lines.find((line) => line.name === dish.name);
-    if (existing) {
-      setLines(lines.map((line) => (line === existing ? { ...line, quantity: Math.min(20, line.quantity + count) } : line)));
-    } else {
-      setLines([...lines, { name: dish.name, quantity: count, price: dish.price }]);
-    }
-    setQuantity(1);
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setServerError("");
-    if (!validateAll()) return;
-
-    setLoading(true);
-    try {
-      const order = await createOrder({ customer_name: values.customerName.trim(), items: lines });
-      onCreated(order);
-    } catch (error) {
-      setServerError(getErrorMessage(error, "orders"));
-      setLoading(false);
-    }
-  }
-
-  return (
-    <section className="dash-card" aria-labelledby="new-order-heading">
-      <div className="dash-card-head">
-        <h2 id="new-order-heading">
-          <PlusIcon size={22} /> New order
-        </h2>
-        <button type="button" className="btn-link" onClick={onClose}>
-          Close
-        </button>
-      </div>
-
-      <form className="order-form" onSubmit={handleSubmit} noValidate>
-        <AlertMessage>{serverError}</AlertMessage>
-        <FormField
-          id="customerName"
-          label="Customer name"
-          autoComplete="off"
-          maxLength={60}
-          value={values.customerName}
-          onChange={handleChange}
-          onBlur={handleBlur}
-          error={errors.customerName}
-          disabled={loading}
-        />
-
-        <div className={errors.lines ? "field has-error" : "field"}>
-          <span className="field-label">Dishes</span>
-          <div className="line-picker">
-            <label className="visually-hidden" htmlFor="lines">
-              Dish
-            </label>
-            <select id="lines" className="field-select" value={dishId} onChange={(event) => setDishId(event.target.value)}>
-              {menu.map((item) => (
-                <option key={item._id} value={item._id}>
-                  {item.name} – {formatMoney(item.price)}
-                </option>
-              ))}
-            </select>
-            <label className="visually-hidden" htmlFor="quantity">
-              Quantity
-            </label>
-            <input
-              id="quantity"
-              className="field-input quantity-input"
-              type="number"
-              min="1"
-              max="20"
-              value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
-            />
-            <button type="button" className="btn-small" onClick={addLine} disabled={!dishId || loading}>
-              Add dish
-            </button>
-          </div>
-          {errors.lines && <p className="field-error">{errors.lines}</p>}
-        </div>
-
-        {lines.length > 0 && (
-          <ul className="order-lines">
-            {lines.map((line) => (
-              <li key={line.name}>
-                <span>
-                  {line.quantity} × {line.name}
-                </span>
-                <span>{formatMoney(line.price * line.quantity)}</span>
-                <button
-                  type="button"
-                  className="icon-button is-danger"
-                  aria-label={"Remove " + line.name}
-                  onClick={() => setLines(lines.filter((item) => item !== line))}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </li>
-            ))}
-            <li className="order-lines-total">
-              <span>Total</span>
-              <strong>{formatMoney(getOrderTotal(lines))}</strong>
-            </li>
-          </ul>
-        )}
-
-        <SubmitButton loading={loading} loadingText="Placing order">
-          Place order
-        </SubmitButton>
-      </form>
-    </section>
-  );
+function getStepLabel(order, status) {
+  if (status === "DELIVERED") return order.order_type === "PICKUP" ? "Collected" : "Delivered";
+  return STEP_LABELS[status];
 }
 
-// Every order with search, a status filter, status changes and delete
+// Every order with filters, details and the next step for each one
 export default function AdminOrdersPage() {
   usePageTitle("Orders");
   const { refreshCounts } = useOutletContext();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const showForm = searchParams.get("new") === "1";
-
-  const [filters, setFilters] = useState({ status: "", search: "", page: 1, limit: PAGE_SIZE, sort_order: "desc" });
+  const [filters, setFilters] = useState(START_FILTERS);
   const [searchText, setSearchText] = useState("");
-  const [reloadCount, setReloadCount] = useState(0);
-  const [result, setResult] = useState({ orders: [], pagination: null, loadedKey: "" });
-  const [loadError, setLoadError] = useState("");
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [searchError, setSearchError] = useState("");
+  const [openId, setOpenId] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [message, setMessage] = useState({ type: "", text: "" });
 
-  const requestKey = JSON.stringify(filters) + reloadCount;
-  const loading = result.loadedKey !== requestKey;
-
-  useEffect(() => {
-    let ignore = false;
-    getOrders(filters)
-      .then((data) => {
-        if (ignore) return;
-        setResult({ orders: data.orders, pagination: data.pagination, loadedKey: requestKey });
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (ignore) return;
-        setResult({ orders: [], pagination: null, loadedKey: requestKey });
-        setLoadError(getErrorMessage(error, "orders"));
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [filters, requestKey]);
+  const { data, error, loading, reload } = useResource(
+    () => {
+      const { sort, ...rest } = filters;
+      const [sortBy, sortOrder] = sort.split(":");
+      return getOrders({ ...rest, limit: 10, sort_by: sortBy, sort_order: sortOrder });
+    },
+    JSON.stringify(filters),
+    15000
+  );
+  const orders = data?.orders || [];
+  const datesSwapped = Boolean(filters.start_date && filters.end_date && filters.start_date > filters.end_date);
 
   function changeFilter(name, value) {
     setFilters({ ...filters, [name]: value, page: name === "page" ? value : 1 });
   }
 
+  // The API can only look up a complete order id
   function handleSearch(event) {
     event.preventDefault();
-    changeFilter("search", searchText.trim());
+    const search = searchText.trim();
+    if (search && !/^[a-f\d]{24}$/i.test(search)) {
+      setSearchError("Paste the full 24-character order ID (open an order to copy it).");
+      return;
+    }
+    setSearchError("");
+    changeFilter("search", search);
   }
 
-  async function handleStatusChange(order, status) {
+  async function changeStatus(order, status) {
     setBusyId(order._id);
     setMessage({ type: "", text: "" });
     try {
       const updated = await updateOrderStatus(order._id, status);
-      setResult({ ...result, orders: result.orders.map((item) => (item._id === updated._id ? updated : item)) });
-      setMessage({ type: "success", text: `#${order.order_number} is now ${ORDER_STATUS_LABELS[status]}.` });
+      setMessage({ type: "success", text: `${getOrderCode(order)} is now ${getStatusLabel(updated).toLowerCase()}.` });
       refreshCounts();
-    } catch (error) {
-      setMessage({ type: "error", text: getErrorMessage(error, "orders") });
+    } catch (updateError) {
+      setMessage({ type: "error", text: getErrorMessage(updateError, "orders") });
     }
+    await reload();
     setBusyId(null);
   }
 
-  function handleCreated(order) {
-    setSearchParams({});
-    setMessage({ type: "success", text: `Order #${order.order_number} for ${order.customer_name} was placed.` });
-    setFilters({ ...filters, status: "", search: "", page: 1 });
-    setSearchText("");
-    setReloadCount(reloadCount + 1);
-    refreshCounts();
-  }
-
-  const remove = useConfirmDelete(async (order) => {
-    await deleteOrder(order._id);
-    setMessage({ type: "success", text: `Order #${order.order_number} was deleted.` });
-    // Go back a page if that was the last order on this one
-    if (result.orders.length === 1 && filters.page > 1) changeFilter("page", filters.page - 1);
-    else setReloadCount((count) => count + 1);
+  const cancel = useConfirmDelete(async (order) => {
+    await updateOrderStatus(order._id, "CANCELLED");
+    setMessage({ type: "success", text: `${getOrderCode(order)} was cancelled.` });
+    await reload();
     refreshCounts();
   }, "orders");
 
-  const pagination = result.pagination;
-
   return (
     <>
-      <AdminHeader title="Orders" subtitle="Every order, newest first." sampleData />
-
-      {showForm && <NewOrderForm onCreated={handleCreated} onClose={() => setSearchParams({})} />}
+      <AdminHeader title="Orders" subtitle="Check new orders and move them along." />
 
       <section className="dash-card" aria-label="Orders">
         <div className="toolbar">
           <form className="search-form" onSubmit={handleSearch} role="search">
             <label className="visually-hidden" htmlFor="order-search">
-              Search by customer or order number
+              Find an order by its full ID
             </label>
             <input
               id="order-search"
               className="field-input"
               type="search"
-              placeholder="Search customer or order #"
+              placeholder="Full order ID"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
             />
             <button type="submit" className="btn-small">
-              Search
+              Find
             </button>
           </form>
           <label className="select-label">
             Status
-            <select
-              className="field-select"
-              value={filters.status}
-              onChange={(event) => changeFilter("status", event.target.value)}
-            >
-              <option value="">All orders</option>
-              <option value="ACTIVE">In progress</option>
+            <select className="field-select" value={filters.status} onChange={(event) => changeFilter("status", event.target.value)}>
+              <option value="">All</option>
               {ORDER_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {ORDER_STATUS_LABELS[status]}
@@ -284,118 +138,192 @@ export default function AdminOrdersPage() {
               ))}
             </select>
           </label>
-          {!showForm && (
-            <button type="button" className="btn-accent" onClick={() => setSearchParams({ new: "1" })}>
-              <PlusIcon size={18} /> New order
-            </button>
-          )}
+          <label className="select-label">
+            From
+            <input
+              type="date"
+              className="field-select date-input"
+              value={filters.start_date}
+              max={filters.end_date || undefined}
+              onChange={(event) => changeFilter("start_date", event.target.value)}
+            />
+          </label>
+          <label className="select-label">
+            To
+            <input
+              type="date"
+              className="field-select date-input"
+              value={filters.end_date}
+              min={filters.start_date || undefined}
+              onChange={(event) => changeFilter("end_date", event.target.value)}
+            />
+          </label>
+          <label className="select-label">
+            Sort
+            <select className="field-select" value={filters.sort} onChange={(event) => changeFilter("sort", event.target.value)}>
+              <option value="createdAt:desc">Newest first</option>
+              <option value="createdAt:asc">Oldest first</option>
+              <option value="total_amount:desc">Highest total</option>
+              <option value="total_amount:asc">Lowest total</option>
+            </select>
+          </label>
         </div>
 
+        {searchError && <AlertMessage>{searchError}</AlertMessage>}
         <AlertMessage type={message.type}>{message.text}</AlertMessage>
-        <AlertMessage>{loadError}</AlertMessage>
+        {error && (
+          <AlertMessage>
+            {datesSwapped ? "The end date is before the start date." : getErrorMessage(error, "orders")}
+          </AlertMessage>
+        )}
 
         <div className="table-wrap" aria-busy={loading}>
           <table className="orders-table is-full">
             <thead>
               <tr>
-                <th scope="col">Order #</th>
+                <th scope="col">Order</th>
                 <th scope="col">Customer</th>
+                <th scope="col">Type</th>
                 <th scope="col">Items</th>
                 <th scope="col">Total</th>
                 <th scope="col">Status</th>
-                <th scope="col">Time</th>
-                <th scope="col">
-                  <span className="visually-hidden">Actions</span>
-                </th>
+                <th scope="col">Placed</th>
+                <th scope="col">Next step</th>
               </tr>
             </thead>
             <tbody>
-              {result.orders.map((order) => (
-                <tr key={order._id} className={loading ? "is-stale" : ""}>
-                  <td className="order-number">#{order.order_number}</td>
-                  <td>{order.customer_name}</td>
-                  <td className="muted" title={order.items.map((item) => item.quantity + " × " + item.name).join(", ")}>
-                    {order.items.reduce((count, item) => count + item.quantity, 0)} items
-                  </td>
-                  <td>{formatMoney(order.total)}</td>
-                  <td>
-                    <label className="visually-hidden" htmlFor={"status-" + order._id}>
-                      Status of order {order.order_number}
-                    </label>
-                    <select
-                      id={"status-" + order._id}
-                      className={"field-select status-select status-" + order.status.toLowerCase()}
-                      value={order.status}
-                      disabled={loading || busyId === order._id}
-                      onChange={(event) => handleStatusChange(order, event.target.value)}
-                    >
-                      {ORDER_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {ORDER_STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="muted">{formatTimeAgo(order.createdAt)}</td>
-                  <td className="actions-cell">
-                    <button
-                      type="button"
-                      className="icon-button is-danger"
-                      aria-label={"Delete order " + order.order_number}
-                      title="Delete order"
-                      onClick={() => remove.ask(order)}
-                    >
-                      <TrashIcon size={17} />
-                    </button>
-                  </td>
-                </tr>
+              {orders.map((order) => (
+                <Fragment key={order._id}>
+                  <tr className={loading ? "is-stale" : ""}>
+                    <td>
+                      <button
+                        type="button"
+                        className="row-toggle"
+                        aria-expanded={openId === order._id}
+                        onClick={() => setOpenId(openId === order._id ? null : order._id)}
+                      >
+                        <ChevronDownIcon size={16} /> {getOrderCode(order)}
+                      </button>
+                    </td>
+                    <td>{order.user?.name || "Deleted account"}</td>
+                    <td className="muted">{order.order_type === "PICKUP" ? "Pickup" : "Delivery"}</td>
+                    <td className="muted">{countItems(order.items)}</td>
+                    <td>{formatMoney(order.total_amount)}</td>
+                    <td>
+                      <OrderStatusBadge order={order} />
+                    </td>
+                    <td className="muted">{formatTimeAgo(order.createdAt)}</td>
+                    <td>
+                      <span className="step-buttons">
+                        {getNextStatuses(order)
+                          .filter((status) => status !== "CANCELLED")
+                          .map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              className="btn-small"
+                              disabled={busyId !== null}
+                              onClick={() => changeStatus(order, status)}
+                            >
+                              {getStepLabel(order, status)}
+                            </button>
+                          ))}
+                        {canCancel(order) && (
+                          <button
+                            type="button"
+                            className="btn-link danger"
+                            disabled={busyId !== null}
+                            onClick={() => cancel.ask(order)}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                        {getNextStatuses(order).length === 0 && <span className="muted small">Finished</span>}
+                      </span>
+                    </td>
+                  </tr>
+                  {openId === order._id && (
+                    <tr className="order-details-row">
+                      <td colSpan={8}>
+                        <div className="order-details">
+                          <OrderSummary lines={order.items} total={order.total_amount} />
+                          <dl>
+                            <div>
+                              <dt>Order ID</dt>
+                              <dd>
+                                <code>{order._id}</code>
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Email</dt>
+                              <dd>{order.user?.email || "—"}</dd>
+                            </div>
+                            {order.delivery_address && (
+                              <div>
+                                <dt>Address</dt>
+                                <dd>
+                                  {[
+                                    order.delivery_address.address,
+                                    order.delivery_address.city,
+                                    order.delivery_address.postal_code,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(", ")}
+                                </dd>
+                              </div>
+                            )}
+                            {order.notes && (
+                              <div>
+                                <dt>Note</dt>
+                                <dd>{order.notes}</dd>
+                              </div>
+                            )}
+                            {order.order_type === "DELIVERY" && (
+                              <div>
+                                <dt>Rider</dt>
+                                <dd>
+                                  <Link to="/admin/deliveries">Open deliveries</Link>
+                                </dd>
+                              </div>
+                            )}
+                          </dl>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
-          {loading && result.orders.length === 0 && <p className="empty">Loading orders…</p>}
-          {!loading && !loadError && result.orders.length === 0 && <p className="empty">No orders match these filters.</p>}
+          {!data && !error && <p className="empty">Loading orders…</p>}
+          {data && !loading && orders.length === 0 && <p className="empty">No orders match these filters.</p>}
         </div>
 
-        {pagination && pagination.total_pages > 1 && (
-          <div className="pager">
-            <span className="muted small">
-              {pagination.total_orders} orders · page {pagination.current_page} of {pagination.total_pages}
-            </span>
-            <div>
-              <button
-                type="button"
-                className="btn-small"
-                disabled={loading || filters.page <= 1}
-                onClick={() => changeFilter("page", filters.page - 1)}
-              >
-                ← Previous
-              </button>
-              <button
-                type="button"
-                className="btn-small"
-                disabled={loading || filters.page >= pagination.total_pages}
-                onClick={() => changeFilter("page", filters.page + 1)}
-              >
-                Next →
-              </button>
-            </div>
-          </div>
-        )}
+        <Pager
+          pagination={data?.pagination}
+          total={data?.pagination.total_orders}
+          noun="orders"
+          disabled={loading}
+          onChange={(page) => changeFilter("page", page)}
+        />
       </section>
 
       <ConfirmDialog
-        open={remove.open}
-        title="Delete this order?"
+        open={cancel.open}
+        title="Cancel this order?"
         message={
-          remove.target &&
-          `Order #${remove.target.order_number} for ${remove.target.customer_name} (${formatMoney(
-            remove.target.total
-          )}) will be removed. This can't be undone.`
+          cancel.target &&
+          `${getOrderCode(cancel.target)} for ${cancel.target.user?.name || "a deleted account"} (${formatMoney(
+            cancel.target.total_amount
+          )}) won't be prepared. This can't be undone.`
         }
-        busy={remove.busy}
-        error={remove.error}
-        onConfirm={remove.confirm}
-        onCancel={remove.cancel}
+        confirmLabel="Yes, cancel it"
+        busyLabel="Cancelling…"
+        cancelLabel="Keep it"
+        busy={cancel.busy}
+        error={cancel.error}
+        onConfirm={cancel.confirm}
+        onCancel={cancel.cancel}
       />
     </>
   );

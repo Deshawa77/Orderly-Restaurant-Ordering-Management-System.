@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import { hasPermission } from "../../utils/permissions.js";
+import { getHomePath, hasPermission } from "../../utils/permissions.js";
 import LoadingScreen from "./LoadingScreen.jsx";
 
 // Only lets logged-in users through. Everyone else is sent to the login
@@ -17,7 +17,7 @@ export default function ProtectedRoute({ permission, children }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   if (permission && !hasPermission(user.role, permission)) {
-    return <Navigate to="/home" replace />;
+    return <Navigate to={getHomePath(user)} replace />;
   }
   return children;
 }

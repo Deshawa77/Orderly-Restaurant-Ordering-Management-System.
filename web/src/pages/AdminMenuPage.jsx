@@ -1,30 +1,36 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import AlertMessage from "../components/auth/AlertMessage.jsx";
 import FormField from "../components/auth/FormField.jsx";
 import SubmitButton from "../components/auth/SubmitButton.jsx";
+import Pager from "../components/common/Pager.jsx";
 import AdminHeader from "../components/admin/AdminHeader.jsx";
 import ConfirmDialog from "../components/admin/ConfirmDialog.jsx";
-import FoodThumb from "../components/admin/FoodThumb.jsx";
-import { PlusIcon, TrashIcon } from "../components/admin/AdminIcons.jsx";
+import DishPhoto from "../components/shop/DishPhoto.jsx";
+import { EditIcon, PlusIcon, TrashIcon } from "../components/admin/AdminIcons.jsx";
 import { useAuthForm } from "../hooks/useAuthForm.js";
 import { useConfirmDelete } from "../hooks/useConfirmDelete.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
-import {
-  createMenuItem,
-  deleteMenuItem,
-  getMenuItems,
-  getSampleMenuCategories,
-  updateMenuItemAvailability,
-} from "../services/menuService.js";
+import { useResource } from "../hooks/useResource.js";
+import { getActiveCategories } from "../services/categoryService.js";
+import { createMenuItem, deleteMenuItem, getMenuItems, updateMenuItem } from "../services/menuService.js";
 import { getErrorMessage } from "../utils/errorMessages.js";
-import { validateMenuItem } from "../utils/validation.js";
-import { formatMoney, formatNumber } from "../utils/format.js";
+import { LIMITS, validateMenuItem } from "../utils/validation.js";
+import { formatMoney } from "../utils/format.js";
 
 const PAGE_SIZE = 12;
 
-function AddItemForm({ categories, onCreated }) {
+// Adds a new dish, or edits `dish` when one is given
+function DishForm({ dish, categories, onSaved, onCancel }) {
   const { values, errors, handleChange, handleBlur, validateAll } = useAuthForm(
-    { name: "", category: categories[0] || "", price: "" },
+    {
+      name: dish?.name || "",
+      description: dish?.description || "",
+      price: dish ? String(dish.price) : "",
+      // A dish in a deactivated category has to be moved to an active one
+      category: categories.some((item) => item._id === dish?.category?._id) ? dish.category._id : "",
+      image: dish?.image || "",
+    },
     validateMenuItem
   );
   const [loading, setLoading] = useState(false);
@@ -35,14 +41,18 @@ function AddItemForm({ categories, onCreated }) {
     setServerError("");
     if (!validateAll()) return;
 
+    const details = {
+      name: values.name.trim(),
+      description: values.description.trim(),
+      price: Number(values.price),
+      category: values.category,
+    };
+    if (values.image.trim()) details.image = values.image.trim();
+
     setLoading(true);
     try {
-      const item = await createMenuItem({
-        name: values.name.trim(),
-        category: values.category,
-        price: Number(values.price),
-      });
-      onCreated(item);
+      const saved = dish ? await updateMenuItem(dish._id, details) : await createMenuItem(details);
+      onSaved(saved);
     } catch (error) {
       setServerError(getErrorMessage(error, "menu"));
       setLoading(false);
@@ -55,14 +65,32 @@ function AddItemForm({ categories, onCreated }) {
       <FormField
         id="name"
         label="Dish name"
-        maxLength={60}
+        maxLength={LIMITS.dishNameMax}
         value={values.name}
         onChange={handleChange}
         onBlur={handleBlur}
         error={errors.name}
         disabled={loading}
       />
-      <div className="field">
+      <div className={errors.description ? "field has-error" : "field"}>
+        <label className="field-label" htmlFor="description">
+          Description
+        </label>
+        <textarea
+          id="description"
+          name="description"
+          className="field-input field-textarea"
+          rows={3}
+          maxLength={LIMITS.dishDescriptionMax}
+          value={values.description}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          aria-invalid={errors.description ? "true" : "false"}
+          disabled={loading}
+        />
+        {errors.description && <p className="field-error">{errors.description}</p>}
+      </div>
+      <div className={errors.category ? "field has-error" : "field"}>
         <label className="field-label" htmlFor="category">
           Category
         </label>
@@ -75,12 +103,14 @@ function AddItemForm({ categories, onCreated }) {
           onBlur={handleBlur}
           disabled={loading}
         >
+          <option value="">Choose a category</option>
           {categories.map((category) => (
-            <option key={category} value={category}>
-              {category}
+            <option key={category._id} value={category._id}>
+              {category.name}
             </option>
           ))}
         </select>
+        {errors.category && <p className="field-error">{errors.category}</p>}
       </div>
       <FormField
         id="price"
@@ -93,87 +123,116 @@ function AddItemForm({ categories, onCreated }) {
         error={errors.price}
         disabled={loading}
       />
+      <FormField
+        id="image"
+        label="Photo link (optional)"
+        type="url"
+        inputMode="url"
+        placeholder="https://example.com/kottu.jpg"
+        hint={dish?.image ? "A saved photo can be replaced, but not removed." : "Without a photo, the menu shows a drawing."}
+        value={values.image}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        error={errors.image}
+        disabled={loading}
+      />
       <SubmitButton loading={loading} loadingText="Saving">
-        Add to menu
+        {dish ? "Save changes" : "Add to menu"}
       </SubmitButton>
+      {dish && (
+        <button type="button" className="btn-link" onClick={onCancel} disabled={loading}>
+          Cancel editing
+        </button>
+      )}
     </form>
   );
 }
 
-// Menu items: search, category filter, availability and delete
+// The dishes: search, filter, add, edit, mark as sold out and delete
 export default function AdminMenuPage() {
   usePageTitle("Menu");
-  const [categories] = useState(getSampleMenuCategories);
-  const [filters, setFilters] = useState({ search: "", category: "", page: 1, limit: PAGE_SIZE });
+  const [filters, setFilters] = useState({ name: "", category: "", is_available: "", page: 1 });
   const [searchText, setSearchText] = useState("");
-  const [reloadCount, setReloadCount] = useState(0);
+  const [editing, setEditing] = useState(null);
   const [formKey, setFormKey] = useState(0);
-  const [result, setResult] = useState({ items: [], pagination: null, loadedKey: "" });
-  const [loadError, setLoadError] = useState("");
+  const [busyId, setBusyId] = useState(null);
   const [message, setMessage] = useState({ type: "", text: "" });
 
-  const requestKey = JSON.stringify(filters) + reloadCount;
-  const loading = result.loadedKey !== requestKey;
-
-  useEffect(() => {
-    let ignore = false;
-    getMenuItems(filters)
-      .then((data) => {
-        if (ignore) return;
-        setResult({ items: data.menu_items, pagination: data.pagination, loadedKey: requestKey });
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (ignore) return;
-        setResult({ items: [], pagination: null, loadedKey: requestKey });
-        setLoadError(getErrorMessage(error, "menu"));
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [filters, requestKey]);
+  const categories = useResource(getActiveCategories, "categories");
+  const { data, error, loading, reload } = useResource(
+    () => getMenuItems({ ...filters, limit: PAGE_SIZE, sort_by: "createdAt", sort_order: "desc" }),
+    JSON.stringify(filters)
+  );
+  const dishes = data?.menu_items || [];
 
   function changeFilter(name, value) {
     setFilters({ ...filters, [name]: value, page: name === "page" ? value : 1 });
   }
 
-  function handleCreated(item) {
-    setMessage({ type: "success", text: `${item.name} was added to the menu.` });
+  function handleSaved(dish) {
+    setMessage({ type: "success", text: `${dish.name} was ${editing ? "updated" : "added to the menu"}.` });
+    setEditing(null);
     setFormKey(formKey + 1); // clears the form
-    setReloadCount(reloadCount + 1);
+    reload();
   }
 
-  async function toggleAvailable(item) {
+  function startEditing(dish) {
+    setMessage({ type: "", text: "" });
+    setEditing(dish);
+    setFormKey(formKey + 1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function toggleAvailable(dish) {
+    setBusyId(dish._id);
     setMessage({ type: "", text: "" });
     try {
-      const updated = await updateMenuItemAvailability(item._id, !item.is_available);
-      setResult({ ...result, items: result.items.map((entry) => (entry._id === updated._id ? updated : entry)) });
-    } catch (error) {
-      setMessage({ type: "error", text: getErrorMessage(error, "menu") });
+      await updateMenuItem(dish._id, { is_available: !dish.is_available });
+      await reload();
+    } catch (updateError) {
+      setMessage({ type: "error", text: getErrorMessage(updateError, "menu") });
     }
+    setBusyId(null);
   }
 
-  const remove = useConfirmDelete(async (item) => {
-    await deleteMenuItem(item._id);
-    setMessage({ type: "success", text: `${item.name} was removed from the menu.` });
-    if (result.items.length === 1 && filters.page > 1) changeFilter("page", filters.page - 1);
-    else setReloadCount((count) => count + 1);
+  const remove = useConfirmDelete(async (dish) => {
+    await deleteMenuItem(dish._id);
+    setMessage({ type: "success", text: `${dish.name} was removed from the menu.` });
+    if (editing?._id === dish._id) setEditing(null);
+    // Go back a page if that was the last dish on this one
+    if (dishes.length === 1 && filters.page > 1) changeFilter("page", filters.page - 1);
+    else await reload();
   }, "menu");
-
-  const pagination = result.pagination;
 
   return (
     <>
-      <AdminHeader title="Menu" subtitle="Dishes, prices and what's available today." sampleData />
+      <AdminHeader title="Menu" subtitle="Dishes, prices and what's available today." />
 
       <div className="split-layout">
-        <section className="dash-card" aria-labelledby="add-item-heading">
+        <section className="dash-card" aria-labelledby="dish-form-heading">
           <div className="dash-card-head">
-            <h2 id="add-item-heading">
-              <PlusIcon size={22} /> New dish
+            <h2 id="dish-form-heading">
+              {editing ? <EditIcon size={20} /> : <PlusIcon size={22} />} {editing ? "Edit dish" : "New dish"}
             </h2>
           </div>
-          <AddItemForm key={formKey} categories={categories} onCreated={handleCreated} />
+          {categories.error && <AlertMessage>{getErrorMessage(categories.error, "category")}</AlertMessage>}
+          {categories.data && categories.data.length === 0 && (
+            <p className="muted">
+              Dishes need a category first. <Link to="/admin/categories">Add a category</Link>
+            </p>
+          )}
+          {categories.data && categories.data.length > 0 && (
+            <DishForm
+              key={formKey}
+              dish={editing}
+              categories={categories.data}
+              onSaved={handleSaved}
+              onCancel={() => {
+                setEditing(null);
+                setFormKey(formKey + 1);
+              }}
+            />
+          )}
         </section>
 
         <section className="dash-card" aria-label="Menu items">
@@ -183,7 +242,7 @@ export default function AdminMenuPage() {
               role="search"
               onSubmit={(event) => {
                 event.preventDefault();
-                changeFilter("search", searchText.trim());
+                changeFilter("name", searchText.trim());
               }}
             >
               <label className="visually-hidden" htmlFor="menu-search">
@@ -209,81 +268,92 @@ export default function AdminMenuPage() {
                 onChange={(event) => changeFilter("category", event.target.value)}
               >
                 <option value="">All</option>
-                {categories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
+                {(categories.data || []).map((category) => (
+                  <option key={category._id} value={category._id}>
+                    {category.name}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="select-label">
+              Availability
+              <select
+                className="field-select"
+                value={filters.is_available}
+                onChange={(event) => changeFilter("is_available", event.target.value)}
+              >
+                <option value="">All</option>
+                <option value="true">Available</option>
+                <option value="false">Sold out</option>
               </select>
             </label>
           </div>
 
           <AlertMessage type={message.type}>{message.text}</AlertMessage>
-          <AlertMessage>{loadError}</AlertMessage>
+          {error && <AlertMessage>{getErrorMessage(error, "menu")}</AlertMessage>}
 
           <ul className="menu-grid" aria-busy={loading}>
-            {result.items.map((item) => (
-              <li key={item._id} className={item.is_available ? "menu-card" : "menu-card is-off"}>
-                <FoodThumb kind={item.kind} size={56} />
+            {dishes.map((dish) => (
+              <li key={dish._id} className={dish.is_available ? "menu-card" : "menu-card is-off"}>
+                <DishPhoto dish={dish} />
                 <div className="menu-card-body">
-                  <strong>{item.name}</strong>
-                  <span className="muted small">
-                    {item.category} · {formatNumber(item.order_count)} orders
-                  </span>
-                  <span className="menu-price">{formatMoney(item.price)}</span>
+                  <strong>{dish.name}</strong>
+                  <span className="muted small">{dish.category?.name || "No category"}</span>
+                  <span className="menu-price">{formatMoney(dish.price)}</span>
                 </div>
                 <div className="menu-card-actions">
-                  <button type="button" className="btn-link" onClick={() => toggleAvailable(item)}>
-                    {item.is_available ? "Mark sold out" : "Mark available"}
-                  </button>
                   <button
                     type="button"
-                    className="icon-button is-danger"
-                    aria-label={"Delete " + item.name}
-                    title="Delete menu item"
-                    onClick={() => remove.ask(item)}
+                    className="btn-link"
+                    disabled={busyId !== null}
+                    onClick={() => toggleAvailable(dish)}
                   >
-                    <TrashIcon size={17} />
+                    {dish.is_available ? "Mark sold out" : "Mark available"}
                   </button>
+                  <span>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={"Edit " + dish.name}
+                      title="Edit dish"
+                      onClick={() => startEditing(dish)}
+                    >
+                      <EditIcon size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button is-danger"
+                      aria-label={"Delete " + dish.name}
+                      title="Delete dish"
+                      onClick={() => remove.ask(dish)}
+                    >
+                      <TrashIcon size={17} />
+                    </button>
+                  </span>
                 </div>
               </li>
             ))}
           </ul>
-          {loading && result.items.length === 0 && <p className="empty">Loading menu…</p>}
-          {!loading && !loadError && result.items.length === 0 && <p className="empty">No dishes match.</p>}
+          {!data && !error && <p className="empty">Loading menu…</p>}
+          {data && !loading && dishes.length === 0 && <p className="empty">No dishes match.</p>}
 
-          {pagination && pagination.total_pages > 1 && (
-            <div className="pager">
-              <span className="muted small">
-                {pagination.total_items} dishes · page {pagination.current_page} of {pagination.total_pages}
-              </span>
-              <div>
-                <button
-                  type="button"
-                  className="btn-small"
-                  disabled={loading || filters.page <= 1}
-                  onClick={() => changeFilter("page", filters.page - 1)}
-                >
-                  ← Previous
-                </button>
-                <button
-                  type="button"
-                  className="btn-small"
-                  disabled={loading || filters.page >= pagination.total_pages}
-                  onClick={() => changeFilter("page", filters.page + 1)}
-                >
-                  Next →
-                </button>
-              </div>
-            </div>
-          )}
+          <Pager
+            pagination={data?.pagination}
+            total={data?.pagination.total_menu_items}
+            noun="dishes"
+            disabled={loading}
+            onChange={(page) => changeFilter("page", page)}
+          />
         </section>
       </div>
 
       <ConfirmDialog
         open={remove.open}
-        title="Delete this menu item?"
-        message={remove.target && `${remove.target.name} will be removed from the menu. This can't be undone.`}
+        title="Delete this dish?"
+        message={
+          remove.target &&
+          `${remove.target.name} will be removed from the menu. Old orders keep its name and price. This can't be undone.`
+        }
         busy={remove.busy}
         error={remove.error}
         onConfirm={remove.confirm}

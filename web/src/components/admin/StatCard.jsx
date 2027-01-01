@@ -23,8 +23,11 @@ export default function StatCard({ tone, icon, label, value, isText = false, ord
   );
 }
 
-// "↑ +12% vs last month" (or red and pointing down when it's negative)
+// "↑ +12% vs previous 30 days" (or red and pointing down when it's negative)
+// `change` is null when there is nothing to compare with yet.
 export function Trend({ change }) {
+  if (change === null) return <span className="trend">First 30 days</span>;
+
   const down = change < 0;
   return (
     <span className={down ? "trend is-down" : "trend"}>
@@ -33,7 +36,7 @@ export function Trend({ change }) {
         {down ? "" : "+"}
         {change}%
       </b>{" "}
-      vs last month
+      vs previous 30 days
     </span>
   );
 }

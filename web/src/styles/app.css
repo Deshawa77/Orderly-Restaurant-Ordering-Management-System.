@@ -217,7 +217,8 @@
 }
 
 .role-kitchen_staff,
-.role-staff {
+.role-staff,
+.role-rider {
   border-color: rgba(143, 209, 138, 0.45);
   color: var(--c-success);
 }

@@ -1,11 +1,10 @@
-// Unit tests for the admin dashboard helpers and the sample data store
+// Unit tests for the admin dashboard helpers
 // (Mocha TDD interface + chai assert, Arrange / Act / Assert)
 import chai from "chai";
 import { formatAxisValue, getNiceTicks, pickLabelIndexes } from "../src/utils/chart.js";
 import { formatDayLabel, formatMoney, formatNumber, formatTimeAgo } from "../src/utils/format.js";
-import { ACTIVE_STATUSES, getOrderTotal } from "../src/utils/orders.js";
-import { validateMenuItem, validateOrder } from "../src/utils/validation.js";
-import * as store from "../src/data/sampleStore.js";
+import { validateMenuItem } from "../src/utils/validation.js";
+import { getDailySales, getPopularItems, getSummary, groupSales } from "../src/utils/analytics.js";
 import { countUpValue, easeOutCubic } from "../src/utils/motion.js";
 
 const assert = chai.assert;
@@ -55,98 +54,67 @@ suite("Dashboard formatting", function () {
     assert.equal(formatDayLabel("2026-12-06"), "Dec 06");
     assert.equal(formatDayLabel("2026-01-31", true), "Jan");
   });
-
-  test("order totals are added up in cents", function () {
-    assert.equal(getOrderTotal([{ price: 0.1, quantity: 3 }, { price: 12.5, quantity: 1 }]), 12.8);
-  });
 });
 
-suite("Order and menu forms", function () {
-  test("an order needs a customer name and at least one dish", function () {
-    const errors = validateOrder({ customerName: " ", lines: [] });
-    assert.equal(errors.customerName, "Please enter the customer's name");
-    assert.equal(errors.lines, "Add at least one dish");
-    assert.deepEqual(validateOrder({ customerName: "Nimali", lines: [{ name: "Tea", quantity: 1, price: 1 }] }), {});
-  });
-
+suite("Menu item form", function () {
   test("a menu item price must be a positive amount with up to two decimals", function () {
-    const base = { name: "Kottu", category: "Rice" };
+    const base = { name: "Kottu", description: "Chopped roti", category: "c1", image: "" };
     assert.deepEqual(validateMenuItem({ ...base, price: "9.50" }), {});
     assert.equal(validateMenuItem({ ...base, price: "9.999" }).price, "Enter a price like 9.50");
     assert.equal(validateMenuItem({ ...base, price: "0" }).price, "Price must be between 0.01 and 1000");
     assert.equal(validateMenuItem({ ...base, category: "", price: "4" }).category, "Please choose a category");
   });
+
+  test("a description is needed, because the API can't save a dish without one", function () {
+    const dish = { name: "Kottu", description: " ", category: "c1", image: "", price: "9" };
+    assert.equal(validateMenuItem(dish).description, "Please describe the dish");
+  });
 });
 
-suite("Sample data store", function () {
-  setup(function () {
-    store.resetSampleData(new Date("2026-12-21T10:50:00").getTime());
+suite("Sales numbers", function () {
+  const today = new Date("2026-12-21T10:50:00");
+  const daysAgo = (days) => new Date(today.getTime() - days * 24 * 3600000).toISOString();
+  const kottu = { menu_item: "m1", name: "Kottu", quantity: 2, price: 5 };
+  const tea = { menu_item: "m2", name: "Tea", quantity: 5, price: 1 };
+  const orders = [
+    { status: "PENDING", createdAt: daysAgo(0), total_amount: 10.1, items: [kottu] },
+    { status: "DELIVERED", createdAt: daysAgo(0), total_amount: 5.2, items: [tea] },
+    { status: "CANCELLED", createdAt: daysAgo(1), total_amount: 99, items: [{ ...tea, quantity: 50 }] },
+    { status: "DELIVERED", createdAt: daysAgo(40), total_amount: 10, items: [kottu] },
+  ];
+
+  test("every day gets an entry and cancelled orders don't count", function () {
+    const days = getDailySales(orders, 7, today);
+    assert.lengthOf(days, 7);
+    assert.deepEqual(days[6], { date: "2026-12-21", revenue: 15.3, orders: 2 });
+    assert.deepEqual(days[5], { date: "2026-12-20", revenue: 0, orders: 0 });
   });
 
-  test("recent orders come newest first with a pagination block", async function () {
-    const data = await store.listOrders({ limit: 5 });
-    assert.lengthOf(data.orders, 5);
-    assert.equal(data.orders[0].order_number, "ORD-248");
-    assert.equal(data.pagination.total_orders, 16);
-    assert.equal(data.pagination.total_pages, 4);
+  test("the cards compare the last 30 days with the 30 before", function () {
+    const summary = getSummary(orders, today);
+    assert.equal(summary.total_orders, 2);
+    assert.equal(summary.orders_change, 100);
+    assert.equal(summary.revenue_change, 53);
+    assert.equal(summary.active_orders, 1);
   });
 
-  test("the ACTIVE filter returns pending, confirmed and preparing orders", async function () {
-    const data = await store.listOrders({ status: "ACTIVE" });
-    data.orders.forEach((order) => assert.include(ACTIVE_STATUSES, order.status));
-    const summary = await store.getOrderSummary();
-    assert.equal(summary.active_orders, data.orders.length);
+  test("with no earlier orders there is no percentage", function () {
+    assert.isNull(getSummary(orders.slice(0, 2), today).orders_change);
   });
 
-  test("deleting an order removes it and lowers the active count", async function () {
-    // Arrange
-    const before = await store.getOrderSummary();
-    // Act
-    await store.removeOrder("o248");
-    // Assert
-    const after = await store.getOrderSummary();
-    const list = await store.listOrders({ limit: 100 });
-    assert.isFalse(list.orders.some((order) => order._id === "o248"));
-    assert.equal(after.active_orders, before.active_orders - 1);
-    assert.isBelow(after.total_revenue, before.total_revenue);
-  });
-
-  test("deleting an order that doesn't exist fails with 404", async function () {
-    try {
-      await store.removeOrder("missing");
-      assert.fail("should have thrown");
-    } catch (error) {
-      assert.equal(error.status, 404);
-      assert.equal(error.message, "Order not found");
-    }
-  });
-
-  test("a new order starts as pending and counts as active", async function () {
-    const before = await store.getOrderSummary();
-    const data = await store.addOrder({ customer_name: "Test", items: [{ name: "Tea", quantity: 2, price: 1.25 }] });
-    assert.equal(data.order.status, "PENDING");
-    assert.equal(data.order.total, 2.5);
-    assert.equal((await store.getOrderSummary()).active_orders, before.active_orders + 1);
-  });
-
-  test("deleting a menu item removes it from the popular list", async function () {
-    await store.removeMenuItem("m01");
-    const popular = await store.getPopularItems(4);
-    assert.notEqual(popular.items[0]._id, "m01");
-    assert.equal(popular.items[0].name, "Beef Burger");
+  test("popular items count the portions, not the orders", function () {
+    const popular = getPopularItems(orders, 5);
+    assert.deepEqual(popular.map((item) => [item.name, item.order_count]), [["Tea", 5], ["Kottu", 4]]);
+    assert.lengthOf(getPopularItems(orders, 1), 1);
   });
 
   test("each range gives the right number of chart points", function () {
-    const days = Array.from({ length: 365 }, (_, i) => ({
-      date: new Date(2026, 0, 1 + i, 12).toISOString().slice(0, 10),
-      revenue: 100,
-      orders: 2,
-    }));
-    assert.lengthOf(store.groupSales(days, "7D"), 7);
-    assert.lengthOf(store.groupSales(days, "30D"), 30);
-    assert.lengthOf(store.groupSales(days, "90D"), 13);
-    assert.lengthOf(store.groupSales(days, "1Y"), 12);
-    assert.equal(store.groupSales(days, "90D")[0].revenue, 700);
+    const days = getDailySales([], 365, today).map((day) => ({ ...day, revenue: 100, orders: 2 }));
+    assert.lengthOf(groupSales(days, "7D"), 7);
+    assert.lengthOf(groupSales(days, "30D"), 30);
+    assert.lengthOf(groupSales(days, "90D"), 13);
+    assert.lengthOf(groupSales(days, "1Y"), 12);
+    assert.equal(groupSales(days, "90D")[0].revenue, 700);
   });
 });
 

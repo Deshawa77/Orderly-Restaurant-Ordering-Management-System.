@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
+import { useDeliveryConnection } from "../../hooks/useDeliveryConnection.js";
 import { useTilt } from "../../hooks/useTilt.js";
 import { hasPermission, ROLE_LABELS } from "../../utils/permissions.js";
 import { getMyProfile } from "../../services/userService.js";
-import { getOrderSummary } from "../../services/orderService.js";
+import { getActiveOrderCount } from "../../services/orderService.js";
 import Avatar from "../account/Avatar.jsx";
 import {
   AnalyticsIcon,
   BarsIcon,
+  BikeIcon,
   CategoriesIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -38,11 +40,12 @@ export default function AdminLayout() {
 
   // 3D tilt for the cards marked data-tilt, and a slight background parallax
   useTilt(backdropRef);
+  useDeliveryConnection();
 
-  // Pages call this after adding, deleting or updating an order
+  // Pages call this after updating or cancelling an order
   const refreshCounts = useCallback(() => {
-    getOrderSummary()
-      .then((summary) => setActiveOrders(summary.active_orders))
+    getActiveOrderCount()
+      .then(setActiveOrders)
       .catch(() => setActiveOrders(0));
   }, []);
 
@@ -56,7 +59,10 @@ export default function AdminLayout() {
         .catch((error) => setApiOnline(error.status !== 0 && error.status < 500));
     }
     checkServer();
-    const timer = setInterval(checkServer, 60000);
+    const timer = setInterval(() => {
+      checkServer();
+      refreshCounts();
+    }, 60000);
     return () => clearInterval(timer);
   }, [refreshCounts]);
 
@@ -73,13 +79,14 @@ export default function AdminLayout() {
   const links = [
     { to: "/admin", label: "Dashboard", icon: <DashboardIcon />, end: true },
     { to: "/admin/orders", label: "Orders", icon: <OrdersIcon />, badge: activeOrders },
+    { to: "/admin/deliveries", label: "Deliveries", icon: <BikeIcon /> },
     { to: "/admin/menu", label: "Menu", icon: <MenuIcon /> },
     hasPermission(user.role, "CATEGORY_MANAGE") && {
       to: "/admin/categories",
       label: "Categories",
       icon: <CategoriesIcon />,
     },
-    { to: "/admin/users", label: "Customers", icon: <UsersIcon /> },
+    { to: "/admin/users", label: "Users", icon: <UsersIcon /> },
     { to: "/admin/analytics", label: "Analytics", icon: <AnalyticsIcon /> },
     { to: "/admin/settings", label: "Settings", icon: <SettingsIcon /> },
   ].filter(Boolean);
@@ -143,6 +150,9 @@ export default function AdminLayout() {
               <div className="sidebar-user-menu" id="sidebar-user-menu">
                 <Link to="/profile" onClick={closeMenus}>
                   My profile
+                </Link>
+                <Link to="/kitchen" onClick={closeMenus}>
+                  Kitchen board
                 </Link>
                 <Link to="/home" onClick={closeMenus}>
                   Customer view

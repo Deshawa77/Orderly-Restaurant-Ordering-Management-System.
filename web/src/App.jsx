@@ -10,6 +10,11 @@ import SignupPage from "./pages/SignupPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
+import MenuPage from "./pages/MenuPage.jsx";
+import CartPage from "./pages/CartPage.jsx";
+import OrdersPage from "./pages/OrdersPage.jsx";
+import NotificationsPage from "./pages/NotificationsPage.jsx";
+import KitchenPage from "./pages/KitchenPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import AdminUsersPage from "./pages/AdminUsersPage.jsx";
@@ -19,12 +24,33 @@ import AdminOrdersPage from "./pages/AdminOrdersPage.jsx";
 import AdminMenuPage from "./pages/AdminMenuPage.jsx";
 import AdminAnalyticsPage from "./pages/AdminAnalyticsPage.jsx";
 import AdminSettingsPage from "./pages/AdminSettingsPage.jsx";
+import LoadingScreen from "./components/routing/LoadingScreen.jsx";
 import { useReducedMotion } from "./hooks/useReducedMotion.js";
 import { isWebGL2Available } from "./utils/webgl.js";
 
 // three.js is big, so the 3D scene is loaded separately. The forms show up
 // straight away and the scene fades in when it's ready.
 const RestaurantScene = lazy(() => import("./components/three/RestaurantScene.jsx"));
+
+// The pages with a map are also loaded when they're first opened (Leaflet)
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage.jsx"));
+const OrderPage = lazy(() => import("./pages/OrderPage.jsx"));
+const RiderPage = lazy(() => import("./pages/RiderPage.jsx"));
+const DeliveriesPage = lazy(() => import("./pages/DeliveriesPage.jsx"));
+const AdminDeliveriesPage = lazy(() => import("./pages/AdminDeliveriesPage.jsx"));
+
+// Pages that show the 3D dishes. The others have their own background and
+// a lot of content, so they don't load the scene at all.
+const SCENE_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password", "/home", "/profile"];
+
+// A page with an extra permission check, and a loading text while it loads
+function guarded(permission, page) {
+  return (
+    <ProtectedRoute permission={permission}>
+      <Suspense fallback={<LoadingScreen text="Loading…" />}>{page}</Suspense>
+    </ProtectedRoute>
+  );
+}
 
 // Which dish the 3D ring turns to for each page
 function getSceneMode(pathname) {
@@ -39,9 +65,7 @@ export default function App() {
   const location = useLocation();
   const reducedMotion = useReducedMotion();
   const [glSupported] = useState(isWebGL2Available);
-  // The admin dashboard has its own dining-room background (admin.css),
-  // so the 3D scene is only loaded for the customer-facing pages
-  const showScene = glSupported && !location.pathname.startsWith("/admin");
+  const showScene = glSupported && SCENE_PATHS.some((path) => location.pathname.startsWith(path));
 
   // CSS uses this class to show a gradient instead of the 3D background
   useEffect(() => {
@@ -82,6 +106,19 @@ export default function App() {
         >
           <Route path="/home" element={<HomePage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+
+          {/* Customers (everyone who works here can look at the menu too) */}
+          <Route path="/menu" element={guarded("MENU_VIEW", <MenuPage />)} />
+          <Route path="/cart" element={guarded("CART_MANAGE", <CartPage />)} />
+          <Route path="/checkout" element={guarded("ORDER_CREATE", <CheckoutPage />)} />
+          <Route path="/orders" element={guarded("ORDER_VIEW_OWN", <OrdersPage />)} />
+          <Route path="/orders/:id" element={guarded("ORDER_VIEW_OWN", <OrderPage />)} />
+
+          {/* Riders, kitchen and staff */}
+          <Route path="/rider" element={guarded("DELIVERY_UPDATE_OWN", <RiderPage />)} />
+          <Route path="/kitchen" element={guarded("ORDER_VIEW_ALL", <KitchenPage />)} />
+          <Route path="/deliveries" element={guarded("DELIVERY_VIEW_ALL", <DeliveriesPage />)} />
         </Route>
 
         {/* Admin dashboard with its own sidebar layout. USER_MANAGE is an
@@ -96,16 +133,10 @@ export default function App() {
           }
         >
           <Route index element={<AdminDashboardPage />} />
-          <Route path="orders" element={<AdminOrdersPage />} />
-          <Route path="menu" element={<AdminMenuPage />} />
-          <Route
-            path="categories"
-            element={
-              <ProtectedRoute permission="CATEGORY_MANAGE">
-                <AdminCategoriesPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="orders" element={guarded("ORDER_UPDATE_STATUS", <AdminOrdersPage />)} />
+          <Route path="deliveries" element={guarded("DELIVERY_VIEW_ALL", <AdminDeliveriesPage />)} />
+          <Route path="menu" element={guarded("MENU_MANAGE", <AdminMenuPage />)} />
+          <Route path="categories" element={guarded("CATEGORY_MANAGE", <AdminCategoriesPage />)} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="users/:id" element={<AdminUserDetailPage />} />
           <Route path="analytics" element={<AdminAnalyticsPage />} />

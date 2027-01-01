@@ -4,19 +4,17 @@ import Avatar from "../components/account/Avatar.jsx";
 import RoleBadge from "../components/account/RoleBadge.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
-import { USE_SAMPLE_DATA } from "../config.js";
+import { RESTAURANT } from "../config.js";
 import { ADMIN_FEATURES } from "../utils/adminFeatures.js";
 
-const SOURCE_LABELS = { api: "Live API", sample: "Sample data", none: "Not built yet" };
-
-// Account shortcuts and where each admin area gets its data from
+// Account shortcuts, the restaurant's location and what an admin can do
 export default function AdminSettingsPage() {
   usePageTitle("Settings");
   const { user } = useAuth();
 
   return (
     <>
-      <AdminHeader title="Settings" subtitle="Your account and how the dashboard gets its data." />
+      <AdminHeader title="Settings" subtitle="Your account and the restaurant." />
 
       <div className="split-layout">
         <section className="dash-card" aria-labelledby="account-heading">
@@ -41,18 +39,19 @@ export default function AdminSettingsPage() {
           </div>
         </section>
 
-        <section className="dash-card" aria-labelledby="data-heading">
+        <section className="dash-card" aria-labelledby="place-heading">
           <div className="dash-card-head">
-            <h2 id="data-heading">Data source</h2>
+            <h2 id="place-heading">Restaurant location</h2>
           </div>
-          <p className="muted">
-            {USE_SAMPLE_DATA
-              ? "Orders, sales and menu items use sample data because the API doesn't have those endpoints yet. Adding, editing and deleting work, but changes reset when the page reloads."
-              : "Sample data is off: every page talks to the API."}
+          <p>
+            {RESTAURANT.address}{" "}
+            <span className="muted">
+              ({RESTAURANT.latitude}, {RESTAURANT.longitude})
+            </span>
           </p>
           <p className="muted small settings-note">
-            Switch with <code>VITE_USE_SAMPLE_DATA</code> in <code>web/.env</code> (true or false), then restart{" "}
-            <code>npm run dev</code>.
+            Riders pick up here. It is set in two files that must match: <code>RESTAURANT_*</code> in <code>api/.env</code>{" "}
+            and <code>VITE_RESTAURANT_*</code> in <code>web/.env</code>.
           </p>
         </section>
       </div>
@@ -68,25 +67,20 @@ export default function AdminSettingsPage() {
                 <th scope="col">Area</th>
                 <th scope="col">What it does</th>
                 <th scope="col">Endpoints</th>
-                <th scope="col">Data</th>
               </tr>
             </thead>
             <tbody>
-              {ADMIN_FEATURES.map((feature) => {
-                const source = feature.source === "sample" && !USE_SAMPLE_DATA ? "api" : feature.source;
-                return (
-                  <tr key={feature.title}>
-                    <td>{feature.path ? <Link to={feature.path}>{feature.title}</Link> : feature.title}</td>
-                    <td className="muted">{feature.description}</td>
-                    <td>
-                      <code>{feature.endpoints}</code>
-                    </td>
-                    <td>
-                      <span className={"source-pill source-" + source}>{SOURCE_LABELS[source]}</span>
-                    </td>
-                  </tr>
-                );
-              })}
+              {ADMIN_FEATURES.map((feature) => (
+                <tr key={feature.title}>
+                  <td>
+                    <Link to={feature.path}>{feature.title}</Link>
+                  </td>
+                  <td className="muted">{feature.description}</td>
+                  <td>
+                    <code>{feature.endpoints}</code>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

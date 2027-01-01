@@ -7,6 +7,21 @@ export function getErrorMessage(error, action) {
   const status = error && error.status;
   const serverMessage = (error && error.message) || "";
 
+  // Orders, the basket and deliveries send messages written for the user,
+  // like "Beef Burger is currently unavailable". Only the general "Invalid ..."
+  // ones and page-not-found errors need better wording.
+  if (
+    ["cart", "orders", "delivery", "menu", "category"].includes(action) &&
+    [400, 404, 409].includes(status) &&
+    serverMessage &&
+    !/^(invalid|not found|bad request|cannot \w+ \/)/i.test(serverMessage)
+  ) {
+    return serverMessage.endsWith(".") ? serverMessage : serverMessage + ".";
+  }
+  if (status === 503 && /restaurant location/i.test(serverMessage)) {
+    return "Deliveries aren't set up yet: the restaurant's location is missing in api/.env.";
+  }
+
   // 0 = fetch failed. 502/503/504 = the Vite or Nginx proxy is up but the API is not
   if (status === 0 || status === 502 || status === 503 || status === 504) {
     return "We can't reach the Orderly server. Check your connection and try again.";
@@ -33,6 +48,13 @@ export function getErrorMessage(error, action) {
     if (action === "category") {
       return "That category wasn't accepted. Please check the name, description and image link.";
     }
+    if (action === "menu") {
+      return "That dish wasn't accepted. Please check the name, description, price and image link.";
+    }
+    // DELETE /api/users/:id refuses every request for now (a bug in deleteUser)
+    if (action === "admin" && /user id or role/i.test(serverMessage)) {
+      return "The server can't delete accounts at the moment. You can deactivate this account instead.";
+    }
     return "Some of the details weren't accepted. Please check them and try again.";
   }
 
@@ -46,22 +68,6 @@ export function getErrorMessage(error, action) {
   }
   if (status === 404) {
     if (/user not found/i.test(serverMessage)) return "That user no longer exists.";
-    // A 404 without "User not found" means the route itself is missing:
-    // main's API doesn't have these yet (they're on the backend/api branch)
-    if (action === "status") {
-      return "Activating and deactivating accounts needs the newer API (backend/api branch).";
-    }
-    if (action === "category") {
-      return "Menu categories aren't available on this API yet. They're on the backend/api branch.";
-    }
-    if (action === "category-delete") {
-      return "Deleting categories needs DELETE /api/categories/:id, which the API doesn't have yet.";
-    }
-    if (/order not found/i.test(serverMessage)) return "That order no longer exists.";
-    if (/menu item not found/i.test(serverMessage)) return "That menu item no longer exists.";
-    if (action === "orders" || action === "menu") {
-      return "This part of the API isn't available yet. Turn VITE_USE_SAMPLE_DATA back on to use sample data.";
-    }
     if (action === "admin") return "That user no longer exists.";
     return "That service isn't available right now. Please try again later.";
   }
