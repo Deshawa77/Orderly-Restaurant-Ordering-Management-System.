@@ -20,6 +20,13 @@ export const LIMITS = {
   categoryNameMin: 2,
   categoryNameMax: 50,
   categoryDescriptionMax: 200,
+  dishNameMin: 2,
+  dishNameMax: 50,
+  dishDescriptionMax: 200,
+  addressMax: 100,
+  cityMax: 50,
+  postalCodeMax: 10,
+  notesMax: 500,
 };
 
 export const PASSWORD_RULES = [
@@ -193,7 +200,7 @@ export function validateImageLink(link) {
   return "";
 }
 
-// create_category_schema (backend/api branch): name 2-50 characters,
+// create_category_schema: name 2-50 characters,
 // description up to 200 (optional), image must be a URL (optional)
 export function validateCategory(values) {
   const name = values.name.trim();
@@ -218,29 +225,19 @@ export function validateCategory(values) {
   });
 }
 
-// New order form (sample orders for now): customer name 2-60 characters
-// and at least one dish
-export function validateOrder(values) {
-  const name = values.customerName.trim();
-  let nameError = "";
-  if (name.length === 0) nameError = "Please enter the customer's name";
-  else if (name.length < 2) nameError = "Name must be at least 2 characters";
-  else if (name.length > 60) nameError = "Name must not exceed 60 characters";
-
-  return onlyErrors({
-    customerName: nameError,
-    lines: values.lines.length === 0 ? "Add at least one dish" : "",
-  });
-}
-
-// Menu item form: name 2-60 characters, a category, and a price above 0
-// and up to 1000 with at most two decimal places
+// create_menu_schema: name 2-50 characters, a price above 0, a category and an
+// optional image URL. The description is required because the database needs it.
 export function validateMenuItem(values) {
   const name = values.name.trim();
   let nameError = "";
   if (name.length === 0) nameError = "Please enter the dish name";
-  else if (name.length < 2) nameError = "Name must be at least 2 characters";
-  else if (name.length > 60) nameError = "Name must not exceed 60 characters";
+  else if (name.length < LIMITS.dishNameMin) nameError = "Name must be at least 2 characters";
+  else if (name.length > LIMITS.dishNameMax) nameError = "Name must not exceed 50 characters";
+
+  const description = values.description.trim();
+  let descriptionError = "";
+  if (description.length === 0) descriptionError = "Please describe the dish";
+  else if (description.length > LIMITS.dishDescriptionMax) descriptionError = "Description must not exceed 200 characters";
 
   let priceError = "";
   const price = values.price.trim();
@@ -250,7 +247,35 @@ export function validateMenuItem(values) {
 
   return onlyErrors({
     name: nameError,
+    description: descriptionError,
     category: values.category ? "" : "Please choose a category",
     price: priceError,
+    image: validateImageLink(values.image),
   });
+}
+
+// Between `min` and `max` characters after trimming
+function checkLength(value, label, min, max) {
+  const length = value.trim().length;
+  if (length === 0) return "Please enter " + label;
+  if (length < min) return "This is too short";
+  if (length > max) return `This must not exceed ${max} characters`;
+  return "";
+}
+
+// create_order_schema and create_delivery_schema. Pickup orders need no
+// address; delivery orders need an address and a pin on the map.
+export function validateCheckout(values) {
+  const errors = {
+    notes: values.notes.trim().length > LIMITS.notesMax ? "Notes must not exceed 500 characters" : "",
+  };
+  if (values.orderType === "DELIVERY") {
+    errors.address = checkLength(values.address, "your address", 2, LIMITS.addressMax);
+    errors.city = checkLength(values.city, "your town or city", 2, LIMITS.cityMax);
+    if (values.postalCode.trim()) {
+      errors.postalCode = checkLength(values.postalCode, "a postal code", 2, LIMITS.postalCodeMax);
+    }
+    errors.location = values.location ? "" : "Tap the map to show the rider where to come";
+  }
+  return onlyErrors(errors);
 }
