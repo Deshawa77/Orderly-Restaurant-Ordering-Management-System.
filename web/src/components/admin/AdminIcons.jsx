@@ -1,4 +1,4 @@
-// Line icons for the admin dashboard. All drawn on a 24x24 grid and
+// Line icons for every signed-in page. All drawn on a 24x24 grid and
 // coloured with currentColor, so CSS decides the colour.
 
 function Icon({ size = 20, children, filled = false }) {
@@ -180,6 +180,74 @@ export function PlusIcon(props) {
   return (
     <Icon {...props}>
       <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+export function MinusIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14" />
+    </Icon>
+  );
+}
+
+export function BasketIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 9.5h17l-1.6 9a1.8 1.8 0 0 1-1.8 1.5H6.9a1.8 1.8 0 0 1-1.8-1.5zM7.5 9.5 11 4M16.5 9.5 13 4M9.5 13v3.5M14.5 13v3.5" />
+    </Icon>
+  );
+}
+
+export function BikeIcon(props) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="17" r="3" />
+      <circle cx="18" cy="17" r="3" />
+      <path d="M9 17h5l2-8h-3M16 9l2 5M6 14l3-4h4M15 6h2" />
+    </Icon>
+  );
+}
+
+export function BellIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0" />
+    </Icon>
+  );
+}
+
+export function PinIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21s7-6.3 7-11.5A7 7 0 0 0 5 9.5C5 14.7 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </Icon>
+  );
+}
+
+export function BagIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M5.5 8h13l1 12.5h-15zM9 10.5V7a3 3 0 0 1 6 0v3.5" />
+    </Icon>
+  );
+}
+
+export function EditIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
+    </Icon>
+  );
+}
+
+export function SearchIcon(props) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
     </Icon>
   );
 }

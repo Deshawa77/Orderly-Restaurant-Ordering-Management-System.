@@ -1,6 +1,5 @@
-// Small flat food drawings for menu items, until items have real photos.
-// `kind` comes from the menu item (biryani, burger, pizza, fries, drink,
-// dessert); anything else gets a covered plate.
+// Small flat food drawings for dishes without a photo. `kind` comes from
+// utils/foodKind.js; anything it doesn't know gets a covered plate.
 
 function Biryani() {
   return (
@@ -95,6 +94,44 @@ function Dessert() {
   );
 }
 
+function Curry() {
+  return (
+    <>
+      <path d="M8 24h32c0 9-6.5 15-16 15S8 33 8 24z" fill="#8c4a2b" />
+      <ellipse cx="24" cy="24" rx="16" ry="5.5" fill="#e8963a" />
+      <circle cx="18" cy="23.5" r="2.6" fill="#b5532a" />
+      <circle cx="28" cy="25" r="2.8" fill="#b5532a" />
+      <path d="M22 21.5c2-2 4.5-2 5.5-1-2 .4-3.5 1.6-5.5 1z" fill="#6aa84f" />
+      <path d="M18 15c-2-2 2-3 0-5.5M25 14c-2-2 2-3 0-5.5M32 15c-2-2 2-3 0-5.5" stroke="#e9e1d3" strokeOpacity="0.5" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </>
+  );
+}
+
+function Fish() {
+  return (
+    <>
+      <ellipse cx="24" cy="32" rx="16" ry="5" fill="#e9e1d3" opacity="0.35" />
+      <path d="M9 24c5-8 17-10 24-2l6-5c-1 4-1 8 0 13l-6-5c-7 7-19 6-24-1z" fill="#d98a5a" />
+      <path d="M17 19c2 3 2 7 0 10M22 18c2 4 2 8 0 12" stroke="#f3c79f" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      <circle cx="13.5" cy="23" r="1.2" fill="#3d1f14" />
+      <path d="M30 34a5 5 0 0 1 9-2z" fill="#f5d442" />
+    </>
+  );
+}
+
+function Salad() {
+  return (
+    <>
+      <circle cx="17" cy="20" r="6" fill="#6aa84f" />
+      <circle cx="26" cy="17" r="7" fill="#83bf5f" />
+      <circle cx="33" cy="21" r="5" fill="#5d9a44" />
+      <circle cx="21" cy="21" r="3.2" fill="#d2452f" />
+      <circle cx="30" cy="20" r="2.6" fill="#f5c542" />
+      <path d="M8 24h32c0 8.500-6.500 14-16 14S8 32.500 8 24z" fill="#c9a16b" />
+    </>
+  );
+}
+
 function Plate() {
   return (
     <>
@@ -112,6 +149,9 @@ const DRAWINGS = {
   fries: Fries,
   drink: Drink,
   dessert: Dessert,
+  curry: Curry,
+  fish: Fish,
+  salad: Salad,
 };
 
 export default function FoodThumb({ kind, size = 48 }) {
