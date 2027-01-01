@@ -1,0 +1,159 @@
+/* ---------- OpenStreetMap (Leaflet) ---------- */
+/* isolation keeps Leaflet's high z-indexes inside the map */
+.map-frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #1b1512;
+}
+
+.map-frame .leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #1b1512;
+  font-family: var(--f-body);
+}
+
+.map-frame.is-picker {
+  height: clamp(17rem, 42vh, 24rem);
+  border: 1.5px solid var(--c-line);
+  border-radius: 18px;
+}
+
+.map-frame.is-picker .leaflet-container {
+  cursor: crosshair;
+}
+
+.map-frame.has-error {
+  border-color: var(--c-alert);
+}
+
+.map-frame.is-tracking {
+  height: clamp(20rem, 52vh, 30rem);
+}
+
+.map-frame.is-ride {
+  height: 100%;
+  min-height: clamp(20rem, 60vh, 36rem);
+}
+
+.map-frame.is-dispatch {
+  height: min(70vh, 44rem);
+  min-height: 22rem;
+  border-radius: 18px;
+}
+
+/* The normal light map, turned into a warm night version */
+.map-frame .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(185deg) sepia(0.35) saturate(0.75) brightness(0.92) contrast(0.88);
+}
+
+/* ---------- Pins ---------- */
+.map-pin {
+  --pin: var(--c-accent);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 2.5px solid #14100c;
+  border-radius: 50% 50% 50% 6px;
+  background: var(--pin);
+  color: #14100c;
+  transform: rotate(-45deg);
+  box-shadow: -4px 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.map-pin svg {
+  width: 21px;
+  height: 21px;
+  transform: rotate(45deg);
+}
+
+.map-pin.is-home {
+  --pin: var(--c-paper);
+}
+
+.map-pin.is-rider {
+  --pin: var(--c-success);
+  border-radius: 50%;
+  transform: none;
+}
+
+.map-pin.is-rider svg {
+  transform: none;
+}
+
+/* Rings around the rider: "this one is moving" */
+.map-pin.is-rider::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--pin);
+  border-radius: 50%;
+  animation: rider-ring 2s ease-out infinite;
+}
+
+@keyframes rider-ring {
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.map-pin.is-quiet {
+  opacity: 0.5;
+}
+
+/* ---------- Route ---------- */
+.route-glow {
+  stroke: var(--c-accent);
+  stroke-opacity: 0.25;
+}
+
+.route-line {
+  stroke: var(--c-accent);
+}
+
+/* ---------- Leaflet's own controls ---------- */
+.map-frame .leaflet-bar {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.map-frame .leaflet-bar a {
+  width: 38px;
+  height: 38px;
+  border-color: rgba(245, 238, 226, 0.12);
+  background: #2a211a;
+  color: var(--c-paper);
+  line-height: 38px;
+}
+
+.map-frame .leaflet-bar a:hover {
+  color: var(--c-accent);
+}
+
+.map-frame .leaflet-bar a.leaflet-disabled {
+  opacity: 0.45;
+}
+
+.map-frame .leaflet-control-attribution {
+  background: rgba(20, 16, 12, 0.78);
+  color: var(--c-paper-dim);
+}
+
+.map-frame .leaflet-control-attribution a {
+  color: var(--c-paper);
+}
+
+.map-frame .leaflet-popup-content-wrapper,
+.map-frame .leaflet-popup-tip {
+  background: #30261e;
+  color: var(--c-paper);
+}
+
+.map-frame .leaflet-popup-close-button {
+  color: var(--c-paper-dim) !important;
+}
